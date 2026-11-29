@@ -6,7 +6,6 @@ import {
   Calculator,
   CreditCard,
   LayoutDashboard,
-  MoreVertical,
   LogOut,
   ArrowRight,
   CheckCircle2,
@@ -20,7 +19,6 @@ import {
   ShieldCheck,
   Clock,
   MessageSquare,
-  Calendar,
   Zap,
   Volume2,
   Play,
@@ -255,33 +253,38 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 selection:bg-emerald-500/30">
-      {/* Sticky Top Navbar with Logo Dropdown + Three-Dot Menu */}
+      {/* Sticky Top Navbar: Logo Dropdown on Left, Clean CTA on Right (No Side Three-Dot) */}
       <header className="sticky top-0 z-50 bg-[#0B0F19]/90 backdrop-blur-md border-b border-[#1F2937]">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
-          {/* Left: Clickable Logo Dropdown */}
+          {/* Clickable Brand Logo Dropdown */}
           <div className="relative" ref={menuRef}>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                className="flex items-center space-x-2.5 group focus:outline-none"
-                title="Open Quick Navigation"
-              >
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500 flex items-center justify-center font-black text-emerald-400 group-hover:bg-emerald-500 group-hover:text-slate-950 transition">
-                  Z
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="flex items-center space-x-2.5 group focus:outline-none py-1.5 px-2 -ml-2 rounded-xl hover:bg-[#111827] border border-transparent hover:border-[#1F2937] transition"
+              title="Click Logo for Menu"
+            >
+              <img
+                src="/logo.png"
+                alt="Zyntax AI"
+                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-cyan-500/40"
+              />
+              <div className="text-left">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-base tracking-tight text-white">Zyntax AI</span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-cyan-400 transition-transform ${
+                      menuOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </div>
-                <span className="font-extrabold text-base tracking-tight text-white">Zyntax AI</span>
-                <ChevronDown
-                  className={`w-4 h-4 text-slate-400 transition-transform ${
-                    menuOpen ? "rotate-180 text-emerald-400" : ""
-                  }`}
-                />
-              </button>
-            </div>
+                <div className="text-[10px] text-slate-400 leading-none">Click logo for menu</div>
+              </div>
+            </button>
 
-            {/* Unified Dropdown Menu (Triggered by Logo OR Three-Dot Button) */}
+            {/* Dropdown Menu Opened Only by Clicking Logo */}
             {menuOpen && (
-              <div className="absolute left-0 top-12 w-64 bg-[#111827] border border-[#1F2937] rounded-xl shadow-2xl py-2 z-50">
+              <div className="absolute left-0 top-14 w-64 bg-[#111827] border border-[#1F2937] rounded-xl shadow-2xl py-2 z-50">
                 {userEmail && (
                   <div className="px-4 py-2.5 border-b border-[#1F2937] mb-1">
                     <div className="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">
@@ -338,6 +341,14 @@ export default function HomePage() {
                       <Bot className="w-4 h-4 text-slate-400" />
                       <span>Configure AI Persona</span>
                     </a>
+                    <a
+                      href="/billing"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-xs text-amber-400 hover:bg-[#1F2937] transition"
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      <span>Manage Plan &amp; Billing</span>
+                    </a>
                     <button
                       type="button"
                       onClick={handleSignOut}
@@ -371,8 +382,8 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Right Controls: Only Dashboard CTA (when logged in) + Three-Dot Button */}
-          <div className="flex items-center gap-2.5">
+          {/* Right Side: Clean Action Button Only (No Three-Dot) */}
+          <div className="flex items-center">
             {!checkingAuth && userEmail ? (
               <a
                 href="/dashboard"
@@ -392,15 +403,6 @@ export default function HomePage() {
                 </a>
               )
             )}
-
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label="Open Menu"
-              className="w-9 h-9 rounded-lg bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] flex items-center justify-center text-slate-300 hover:text-white transition"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
           </div>
         </div>
       </header>
@@ -873,14 +875,14 @@ export default function HomePage() {
                 </div>
 
                 <a
-                  href={userEmail ? "/dashboard" : "/signup"}
+                  href={`/billing?plan=${plan.name.toLowerCase()}`}
                   className={`mt-6 w-full py-3 rounded-xl text-xs font-extrabold text-center block transition ${
                     plan.popular
                       ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950"
                       : "bg-[#0B0F19] hover:bg-[#1F2937] text-white border border-[#1F2937]"
                   }`}
                 >
-                  {userEmail ? "Manage Plan in Dashboard" : "Start 7-Day Free Pilot"}
+                  {userEmail ? `Upgrade to ${plan.name}` : `Choose ${plan.name} Plan`}
                 </a>
               </div>
             ))}
@@ -943,9 +945,11 @@ export default function HomePage() {
       <footer className="border-t border-[#1F2937] py-8 px-5">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded bg-emerald-500/20 border border-emerald-500 flex items-center justify-center font-black text-emerald-400 text-xs">
-              Z
-            </div>
+            <img
+              src="/logo.png"
+              alt="Zyntax AI"
+              className="w-6 h-6 rounded object-cover border border-cyan-500/40"
+            />
             <span className="font-bold text-slate-300">Zyntax AI</span>
             <span>• Automated Lead-Retention Infrastructure</span>
           </div>
