@@ -8,6 +8,10 @@ export const metadata: Metadata = {
   title: "Zyntax AI — Autonomous AI Receptionist & Lead Recovery",
   description:
     "Sub-500ms AI receptionist that answers missed calls, schedules appointments, and automates CRM workflows for high-ticket local businesses.",
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
 };
 
 export default function RootLayout({
