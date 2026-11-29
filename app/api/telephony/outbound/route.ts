@@ -23,29 +23,21 @@ export async function POST(req: Request) {
       );
     }
 
-    // Niche-specific AI greeting script (TwiML)
-    const scripts: Record<string, string> = {
-      dental: `Hello! This is the Zyntax A I Receptionist calling on behalf of ${businessName}. We noticed a missed call from this number. Would you like to book a priority dental appointment or emergency exam today?`,
-      realestate: `Hello! This is the Zyntax A I Concierge calling from ${businessName}. We saw your property inquiry come in. Are you looking to schedule a private tour or get pricing details?`,
-      consulting: `Hello! This is the Zyntax A I Assistant calling on behalf of ${businessName}. We missed your call earlier. Let us lock in a quick discovery consultation slot for you.`
-    };
-
-    const greeting = scripts[niche] || scripts.dental;
-    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Say voice="Polly.Joanna-Neural">${greeting}</Say>
-  <Pause length="1"/>
-  <Say voice="Polly.Joanna-Neural">Thank you for testing Zyntax A I. Have a great day!</Say>
-</Response>`;
-
     // Clean phone number format (+91 or +1)
     const cleanedTo = phone.replace(/[^\d+]/g, "");
     const toNumber = cleanedTo.startsWith("+") ? cleanedTo : `+1${cleanedTo}`;
 
+    // Use public URL instead of inline Twiml (required for Twilio Trial accounts)
+    const origin = new URL(req.url).origin;
+    const webhookUrl = `${origin}/api/telephony/inbound?niche=${encodeURIComponent(
+      niche
+    )}&business=${encodeURIComponent(businessName)}`;
+
     const params = new URLSearchParams();
     params.append("To", toNumber);
     params.append("From", fromNumber);
-    params.append("Twiml", twiml);
+    params.append("Url", webhookUrl);
+    params.append("Method", "POST");
 
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`;
     const basicAuth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
@@ -75,7 +67,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       callSid: data.sid,
-      message: `Calling ${toNumber} now!`
+      message: `Calling ${toNumber} now! Answer your phone to hear Zyntax AI.`
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Server error";
