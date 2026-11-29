@@ -9,7 +9,8 @@ import {
   ArrowLeft,
   Sparkles,
   Loader2,
-  Zap
+  Zap,
+  ExternalLink
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -18,7 +19,9 @@ const PLANS = [
     id: "starter",
     name: "Starter",
     price: 199,
+    inrPrice: "₹16,500",
     minutes: "300 AI voice minutes / mo",
+    paymentUrl: "", // Yahan apna Razorpay/Stripe Starter link paste karo
     desc: "Ideal for solo practitioners & boutique offices",
     features: [
       "24/7 AI Voice Receptionist",
@@ -31,8 +34,10 @@ const PLANS = [
     id: "growth",
     name: "Growth",
     price: 299,
+    inrPrice: "₹24,900",
     minutes: "1,000 AI voice minutes / mo",
     popular: true,
+    paymentUrl: "", // Yahan apna Razorpay/Stripe Growth link paste karo
     desc: "Built for busy clinics, brokerages & growing teams",
     features: [
       "Unlimited Concurrent Inbound Calls",
@@ -46,7 +51,9 @@ const PLANS = [
     id: "enterprise",
     name: "Enterprise",
     price: 599,
+    inrPrice: "₹49,900",
     minutes: "3,000 AI voice minutes / mo",
+    paymentUrl: "", // Yahan apna Razorpay/Stripe Enterprise link paste karo
     desc: "For multi-location networks & high-volume desks",
     features: [
       "Dedicated Twilio SIP Trunking",
@@ -66,6 +73,7 @@ function BillingContent() {
   const [activating, setActivating] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [billingEmail, setBillingEmail] = useState("");
+  const [currency, setCurrency] = useState<"USD" | "INR">("USD");
 
   useEffect(() => {
     async function loadUserPlan() {
@@ -92,7 +100,6 @@ function BillingContent() {
     const chosen = PLANS.find((p) => p.id === selectedPlan) || PLANS[1];
 
     try {
-      // Save plan status locally & in Supabase tenant metadata if available
       localStorage.setItem("zyntax_active_plan", `${chosen.name} ($${chosen.price}/mo)`);
 
       if (isSupabaseConfigured && supabase) {
@@ -105,6 +112,12 @@ function BillingContent() {
             .update({ plan_tier: chosen.id })
             .eq("user_id", user.id);
         }
+      }
+
+      // Agar Razorpay/Stripe link set hai toh direct checkout par bhejo
+      if (chosen.paymentUrl) {
+        window.location.href = chosen.paymentUrl;
+        return;
       }
 
       setActivePlan(`${chosen.name} ($${chosen.price}/mo)`);
@@ -131,10 +144,34 @@ function BillingContent() {
             <span>Back to Telemetry Dashboard</span>
           </a>
 
-          <div className="flex items-center gap-2 bg-[#111827] border border-[#1F2937] px-3.5 py-1.5 rounded-lg text-xs">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="text-slate-400">Current Plan:</span>
-            <span className="font-bold text-emerald-400">{activePlan}</span>
+          <div className="flex items-center gap-3">
+            {/* USD / INR Switcher */}
+            <div className="bg-[#111827] border border-[#1F2937] rounded-lg p-1 flex text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setCurrency("USD")}
+                className={`px-2.5 py-1 rounded ${
+                  currency === "USD" ? "bg-emerald-500 text-slate-950" : "text-slate-400"
+                }`}
+              >
+                USD ($)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrency("INR")}
+                className={`px-2.5 py-1 rounded ${
+                  currency === "INR" ? "bg-emerald-500 text-slate-950" : "text-slate-400"
+                }`}
+              >
+                INR (₹)
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#111827] border border-[#1F2937] px-3.5 py-1.5 rounded-lg text-xs">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-slate-400">Active:</span>
+              <span className="font-bold text-emerald-400">{activePlan}</span>
+            </div>
           </div>
         </div>
 
@@ -174,7 +211,9 @@ function BillingContent() {
                   </div>
 
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-black text-white">${plan.price}</span>
+                    <span className="text-3xl font-black text-white">
+                      {currency === "USD" ? `$${plan.price}` : plan.inrPrice}
+                    </span>
                     <span className="text-xs text-slate-400">/month</span>
                   </div>
 
@@ -221,7 +260,9 @@ function BillingContent() {
             </div>
             <div className="text-right">
               <div className="text-2xl font-black text-emerald-400 font-mono">
-                ${currentPlanObj.price}/mo
+                {currency === "USD"
+                  ? `$${currentPlanObj.price}/mo`
+                  : `${currentPlanObj.inrPrice}/mo`}
               </div>
               <div className="text-[11px] text-slate-500">{currentPlanObj.minutes}</div>
             </div>
@@ -241,10 +282,10 @@ function BillingContent() {
             </div>
 
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">Company / Tax ID (Optional)</label>
+              <label className="block text-[11px] text-slate-400 mb-1">GSTIN / Tax ID (Optional)</label>
               <input
                 type="text"
-                placeholder="GSTIN / EIN (Optional)"
+                placeholder="23AAAAA0000A1Z5 (Optional)"
                 className="w-full bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none"
               />
             </div>
@@ -271,12 +312,20 @@ function BillingContent() {
               {activating ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Activating Plan...</span>
+                  <span>Processing...</span>
                 </>
               ) : (
                 <>
-                  <Zap className="w-4 h-4" />
-                  <span>Activate {currentPlanObj.name} Plan (${currentPlanObj.price}/mo)</span>
+                  {currentPlanObj.paymentUrl ? (
+                    <ExternalLink className="w-4 h-4" />
+                  ) : (
+                    <Zap className="w-4 h-4" />
+                  )}
+                  <span>
+                    {currentPlanObj.paymentUrl ? "Proceed to Payment" : "Activate"}{" "}
+                    {currentPlanObj.name} (
+                    {currency === "USD" ? `$${currentPlanObj.price}` : currentPlanObj.inrPrice}/mo)
+                  </span>
                 </>
               )}
             </button>
