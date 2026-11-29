@@ -12,7 +12,8 @@ import {
   LogOut,
   Sliders,
   Loader2,
-  Inbox
+  Inbox,
+  CreditCard
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -41,6 +42,7 @@ export default function DashboardPage() {
     avgTicket: 250
   });
 
+  const [activePlan, setActivePlan] = useState<string>("7-Day Free Pilot");
   const [logs, setLogs] = useState<CallLogItem[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [isTakeover, setIsTakeover] = useState(false);
@@ -49,6 +51,9 @@ export default function DashboardPage() {
   useEffect(() => {
     async function loadLiveWorkspace() {
       try {
+        const savedPlan = localStorage.getItem("zyntax_active_plan");
+        if (savedPlan) setActivePlan(savedPlan);
+
         if (isSupabaseConfigured && supabase) {
           const {
             data: { user }
@@ -71,6 +76,10 @@ export default function DashboardPage() {
                 forwardingPhone: tenantRow.forwarding_phone,
                 avgTicket: Number(tenantRow.avg_ticket) || 250
               });
+
+              if (tenantRow.plan_tier) {
+                setActivePlan(tenantRow.plan_tier.toUpperCase());
+              }
 
               const { data: callRows } = await supabase
                 .from("call_logs")
@@ -210,11 +219,18 @@ export default function DashboardPage() {
               <Sliders className="w-4 h-4 text-slate-400" />
               <span>Switch Niche / Settings</span>
             </a>
+            <a
+              href="/billing"
+              className="px-3 py-2.5 rounded-lg text-amber-400 hover:bg-[#1F2937] transition flex items-center gap-2.5 font-semibold"
+            >
+              <CreditCard className="w-4 h-4" />
+              <span>Plans &amp; Billing</span>
+            </a>
           </nav>
         </div>
 
         <div className="pt-4 border-t border-[#1F2937] space-y-3 text-xs">
-          <div className="bg-[#0B0F19] p-3 rounded-lg border border-[#1F2937] text-[11px] space-y-1">
+          <div className="bg-[#0B0F19] p-3 rounded-lg border border-[#1F2937] text-[11px] space-y-1.5">
             <div className="flex justify-between text-slate-400">
               <span>Database Sync:</span>
               <span className="text-emerald-400 font-semibold">
@@ -222,8 +238,10 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="flex justify-between text-slate-400">
-              <span>Pilot Status:</span>
-              <span className="text-cyan-400 font-mono">Day 1 / 7</span>
+              <span>Active Plan:</span>
+              <span className="text-cyan-400 font-mono truncate max-w-[115px] text-right">
+                {activePlan}
+              </span>
             </div>
           </div>
           <button
@@ -259,6 +277,14 @@ export default function DashboardPage() {
               )}
               <span>{simulating ? "Saving..." : "Simulate Test Call"}</span>
             </button>
+
+            <a
+              href="/billing"
+              className="bg-[#0B0F19] hover:bg-[#1F2937] border border-[#1F2937] text-amber-400 font-bold px-3.5 py-2 rounded-lg text-xs flex items-center gap-1.5 transition"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Upgrade Plan</span>
+            </a>
 
             <div className="flex items-center space-x-2 bg-[#0B0F19] px-3 py-1.5 rounded-lg border border-[#1F2937]">
               <span className="text-xs text-slate-300">Human Takeover</span>
