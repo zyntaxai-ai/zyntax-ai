@@ -11,7 +11,8 @@ import {
   PhoneForwarded,
   LogOut,
   Sliders,
-  Loader2
+  Loader2,
+  Inbox
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -35,30 +36,12 @@ interface CallLogItem {
 export default function DashboardPage() {
   const [tenant, setTenant] = useState<TenantState>({
     niche: "dental",
-    businessName: "Austin Family Dental",
-    forwardingPhone: "+1 (512) 849-3921",
+    businessName: "Your Workspace",
+    forwardingPhone: "Not configured",
     avgTicket: 250
   });
 
-  const [logs, setLogs] = useState<CallLogItem[]>([
-    {
-      id: "seed-1",
-      caller: "Sarah Jenkins",
-      phone: "+1 (512) 782-9901",
-      intent: "Emergency Tooth Pain Exam",
-      status: "Booked",
-      time: "4 mins ago"
-    },
-    {
-      id: "seed-2",
-      caller: "Michael Chen",
-      phone: "+1 (512) 441-8820",
-      intent: "New Patient Consultation",
-      status: "Booked",
-      time: "28 mins ago"
-    }
-  ]);
-
+  const [logs, setLogs] = useState<CallLogItem[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [isTakeover, setIsTakeover] = useState(false);
   const [simulating, setSimulating] = useState(false);
@@ -117,7 +100,6 @@ export default function DashboardPage() {
           }
         }
 
-        // Fallback to localStorage if not logged in with Supabase yet
         const saved = localStorage.getItem("zyntax_tenant");
         if (saved) {
           setTenant(JSON.parse(saved));
@@ -148,7 +130,7 @@ export default function DashboardPage() {
           .insert({
             tenant_id: tenant.id,
             caller_phone: "+1 (512) 555-0194",
-            caller_name: "Live Test Prospect",
+            caller_name: "Test Prospect",
             intent: intentLabel,
             ai_summary: "Simulated AI call booking confirmed",
             status: "Booked"
@@ -173,11 +155,10 @@ export default function DashboardPage() {
         }
       }
 
-      // Local state update fallback
       setLogs((prev) => [
         {
           id: Date.now().toString(),
-          caller: "Live Test Prospect",
+          caller: "Test Prospect",
           phone: "+1 (512) 555-0194",
           intent: intentLabel,
           status: "Booked",
@@ -198,8 +179,8 @@ export default function DashboardPage() {
     window.location.href = "/";
   };
 
-  const totalCalls = logs.length + 12;
-  const confirmedBookings = logs.filter((l) => l.status === "Booked").length + 7;
+  const totalCalls = logs.length;
+  const confirmedBookings = logs.filter((l) => l.status === "Booked").length;
   const recoveredPipeline = confirmedBookings * tenant.avgTicket;
 
   return (
@@ -237,7 +218,7 @@ export default function DashboardPage() {
             <div className="flex justify-between text-slate-400">
               <span>Database Sync:</span>
               <span className="text-emerald-400 font-semibold">
-                {tenant.id ? "Supabase Live ✓" : "Local Mode"}
+                {tenant.id ? "Supabase Live ✓" : "Fresh Workspace"}
               </span>
             </div>
             <div className="flex justify-between text-slate-400">
@@ -276,7 +257,7 @@ export default function DashboardPage() {
               ) : (
                 <PhoneForwarded className="w-3.5 h-3.5" />
               )}
-              <span>{simulating ? "Saving to Supabase..." : "Simulate Test Call"}</span>
+              <span>{simulating ? "Saving..." : "Simulate Test Call"}</span>
             </button>
 
             <div className="flex items-center space-x-2 bg-[#0B0F19] px-3 py-1.5 rounded-lg border border-[#1F2937]">
@@ -297,7 +278,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* KPI Cards */}
+        {/* KPI Cards (Starts at 0) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <div className="bg-[#111827] border border-[#1F2937] p-5 rounded-xl">
             <div className="flex justify-between text-slate-400 text-xs uppercase mb-2">
@@ -305,7 +286,9 @@ export default function DashboardPage() {
               <PhoneCall className="w-4 h-4 text-cyan-400" />
             </div>
             <div className="text-3xl font-black text-white">{totalCalls}</div>
-            <div className="text-xs text-emerald-400 mt-1.5">100% answered &lt; 500ms</div>
+            <div className="text-xs text-slate-400 mt-1.5">
+              {totalCalls === 0 ? "Waiting for first inbound call" : "100% answered < 500ms"}
+            </div>
           </div>
 
           <div className="bg-[#111827] border border-[#1F2937] p-5 rounded-xl">
@@ -314,7 +297,9 @@ export default function DashboardPage() {
               <Calendar className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="text-3xl font-black text-white">{confirmedBookings}</div>
-            <div className="text-xs text-emerald-400 mt-1.5">Synced to Calendar &amp; SMS</div>
+            <div className="text-xs text-slate-400 mt-1.5">
+              {confirmedBookings === 0 ? "No appointments booked yet" : "Synced to Calendar & SMS"}
+            </div>
           </div>
 
           <div className="bg-gradient-to-br from-emerald-950/40 via-[#111827] to-[#111827] border border-emerald-500/40 p-5 rounded-xl">
@@ -338,27 +323,38 @@ export default function DashboardPage() {
               <h2 className="font-bold text-sm text-white">Live Call &amp; SMS Activity</h2>
               {loadingData && <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />}
             </div>
-            <div className="space-y-3">
-              {logs.map((log) => (
-                <div
-                  key={log.id}
-                  className="bg-[#0B0F19] border border-[#1F2937] p-3.5 rounded-lg flex items-center justify-between"
-                >
-                  <div>
-                    <div className="font-semibold text-xs text-white">{log.caller}</div>
-                    <div className="text-[11px] font-mono text-slate-400">
-                      {log.phone} • {log.intent}
+
+            {logs.length === 0 ? (
+              <div className="bg-[#0B0F19] border border-dashed border-[#1F2937] rounded-xl p-8 text-center space-y-2">
+                <Inbox className="w-7 h-7 text-slate-500 mx-auto" />
+                <div className="text-xs font-semibold text-slate-300">No calls intercepted yet</div>
+                <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                  Click &ldquo;Simulate Test Call&rdquo; above or dial your Twilio number to see live AI triage logs appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {logs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="bg-[#0B0F19] border border-[#1F2937] p-3.5 rounded-lg flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-semibold text-xs text-white">{log.caller}</div>
+                      <div className="text-[11px] font-mono text-slate-400">
+                        {log.phone} • {log.intent}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        {log.status}
+                      </span>
+                      <div className="text-[10px] text-slate-500 mt-1">{log.time}</div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                      {log.status}
-                    </span>
-                    <div className="text-[10px] text-slate-500 mt-1">{log.time}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-5 bg-[#111827] border border-[#1F2937] rounded-xl p-5 flex flex-col justify-between">
@@ -367,26 +363,32 @@ export default function DashboardPage() {
                 <Sparkles className="w-4 h-4 text-emerald-400" />
                 <h2 className="font-bold text-xs uppercase tracking-wider text-white">AI Triage Inspector</h2>
               </div>
-              <div className="bg-[#0B0F19] border border-[#1F2937] p-3.5 rounded-lg text-xs space-y-2 mb-4">
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Latest Caller:</span>
-                  <span className="font-bold text-white">{logs[0]?.caller}</span>
+              {logs.length === 0 ? (
+                <div className="bg-[#0B0F19] border border-[#1F2937] p-4 rounded-lg text-xs text-slate-500 text-center">
+                  Idle — waiting for incoming caller telemetry.
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400">Extracted Intent:</span>
-                  <span className="text-cyan-400">{logs[0]?.intent}</span>
+              ) : (
+                <div className="bg-[#0B0F19] border border-[#1F2937] p-3.5 rounded-lg text-xs space-y-2 mb-4">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Latest Caller:</span>
+                    <span className="font-bold text-white">{logs[0]?.caller}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">Extracted Intent:</span>
+                    <span className="text-cyan-400">{logs[0]?.intent}</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
-            <div className="bg-[#0B0F19] border border-[#1F2937] p-3 rounded-lg text-xs space-y-1.5">
+            <div className="bg-[#0B0F19] border border-[#1F2937] p-3 rounded-lg text-xs space-y-1.5 mt-4">
               <div className="flex items-center gap-2 text-slate-300">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Twilio A2P SMS confirmation dispatched</span>
+                <span>Twilio A2P SMS webhook ready</span>
               </div>
               <div className="flex items-center gap-2 text-slate-300">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Calendar appointment slot locked</span>
+                <span>Calendar booking sync active</span>
               </div>
             </div>
           </div>
