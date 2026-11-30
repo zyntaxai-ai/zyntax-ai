@@ -22,7 +22,7 @@ const PLANS = [
     inrPrice: "₹16,500",
     minutes: "300 AI voice minutes / mo",
     overage: "$0.35 / extra AI minute",
-    paymentUrl: "",
+    paymentUrl: " https://rzp.io/rzp/r53gPMW ",
     desc: "Ideal for solo practitioners & boutique offices",
     features: [
       "24/7 AI Voice Receptionist",
@@ -35,12 +35,12 @@ const PLANS = [
   {
     id: "growth",
     name: "Growth",
-    price: 299,
+    price: 299,https:
     inrPrice: "₹24,900",
     minutes: "1,000 AI voice minutes / mo",
     overage: "$0.28 / extra AI minute",
     popular: true,
-    paymentUrl: "",
+    paymentUrl: " https://rzp.io/rzp/3eQDS7V ",
     desc: "Built for busy clinics, brokerages & growing teams",
     features: [
       "Unlimited Concurrent Inbound Calls",
@@ -57,7 +57,7 @@ const PLANS = [
     inrPrice: "₹49,900",
     minutes: "3,000 AI voice minutes / mo",
     overage: "$0.22 / extra AI minute",
-    paymentUrl: "",
+    paymentUrl: " https://rzp.io/rzp/w3BVMlv ",
     desc: "For multi-location networks & high-volume desks",
     features: [
       "Dedicated Twilio SIP Trunking",
