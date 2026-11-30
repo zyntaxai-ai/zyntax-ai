@@ -21,12 +21,14 @@ const PLANS = [
     price: 199,
     inrPrice: "₹16,500",
     minutes: "300 AI voice minutes / mo",
-    paymentUrl: "", // Yahan apna Razorpay/Stripe Starter link paste karo
+    overage: "$0.35 / extra AI minute",
+    paymentUrl: "",
     desc: "Ideal for solo practitioners & boutique offices",
     features: [
       "24/7 AI Voice Receptionist",
-      "Instant Missed-Call SMS Auto-Reply",
-      "300 AI voice minutes / month",
+      "Automated Call-Recording Disclosure",
+      "300 included AI voice minutes / month",
+      "$0.35/min overage rate thereafter",
       "Real-time Telemetry Dashboard"
     ]
   },
@@ -36,14 +38,15 @@ const PLANS = [
     price: 299,
     inrPrice: "₹24,900",
     minutes: "1,000 AI voice minutes / mo",
+    overage: "$0.28 / extra AI minute",
     popular: true,
-    paymentUrl: "", // Yahan apna Razorpay/Stripe Growth link paste karo
+    paymentUrl: "",
     desc: "Built for busy clinics, brokerages & growing teams",
     features: [
       "Unlimited Concurrent Inbound Calls",
-      "Direct Calendar & CRM Webhook Sync",
-      "Custom Industry Triage Personas",
-      "1,000 AI voice minutes / month",
+      "Calendar & CRM Webhook Integration",
+      "1,000 included AI voice minutes / month",
+      "$0.28/min overage rate thereafter",
       "Instant Human Takeover Toggle"
     ]
   },
@@ -53,13 +56,15 @@ const PLANS = [
     price: 599,
     inrPrice: "₹49,900",
     minutes: "3,000 AI voice minutes / mo",
-    paymentUrl: "", // Yahan apna Razorpay/Stripe Enterprise link paste karo
+    overage: "$0.22 / extra AI minute",
+    paymentUrl: "",
     desc: "For multi-location networks & high-volume desks",
     features: [
       "Dedicated Twilio SIP Trunking",
       "Custom Neural Voice & Multi-Language",
-      "3,000 AI voice minutes / month",
-      "Priority 24/7 Security & Solutions Support"
+      "3,000 included AI voice minutes / month",
+      "$0.22/min overage rate thereafter",
+      "Priority Engineer Support"
     ]
   }
 ];
@@ -69,7 +74,7 @@ function BillingContent() {
   const initialPlan = searchParams.get("plan") || "growth";
 
   const [selectedPlan, setSelectedPlan] = useState<string>(initialPlan);
-  const [activePlan, setActivePlan] = useState<string>("7-Day Free Pilot");
+  const [activePlan, setActivePlan] = useState<string>("14-Day Free Pilot");
   const [activating, setActivating] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [billingEmail, setBillingEmail] = useState("");
@@ -114,7 +119,6 @@ function BillingContent() {
         }
       }
 
-      // Agar Razorpay/Stripe link set hai toh direct checkout par bhejo
       if (chosen.paymentUrl) {
         window.location.href = chosen.paymentUrl;
         return;
@@ -122,7 +126,7 @@ function BillingContent() {
 
       setActivePlan(`${chosen.name} ($${chosen.price}/mo)`);
       setSuccessMsg(
-        `${chosen.name} Plan activated! Your workspace now includes ${chosen.minutes}.`
+        `${chosen.name} Plan activated! Includes ${chosen.minutes} (${chosen.overage}).`
       );
     } finally {
       setActivating(false);
@@ -145,7 +149,6 @@ function BillingContent() {
           </a>
 
           <div className="flex items-center gap-3">
-            {/* USD / INR Switcher */}
             <div className="bg-[#111827] border border-[#1F2937] rounded-lg p-1 flex text-[11px] font-bold">
               <button
                 type="button"
@@ -181,7 +184,7 @@ function BillingContent() {
             Choose &amp; Activate Your Zyntax AI Plan
           </h1>
           <p className="text-xs text-slate-400">
-            Select a tier below to unlock full AI voice minutes, calendar sync, and priority SMS automation.
+            Every plan includes a 14-day pilot period and transparent per-minute overage rates with no hidden telephony markups.
           </p>
         </div>
 
@@ -210,11 +213,14 @@ function BillingContent() {
                     )}
                   </div>
 
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-black text-white">
-                      {currency === "USD" ? `$${plan.price}` : plan.inrPrice}
-                    </span>
-                    <span className="text-xs text-slate-400">/month</span>
+                  <div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-black text-white">
+                        {currency === "USD" ? `$${plan.price}` : plan.inrPrice}
+                      </span>
+                      <span className="text-xs text-slate-400">/month</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-cyan-400 mt-1">{plan.overage}</div>
                   </div>
 
                   <p className="text-xs text-slate-400">{plan.desc}</p>
@@ -255,7 +261,7 @@ function BillingContent() {
                 <span>Order Summary — {currentPlanObj.name} Tier</span>
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Includes 7-day risk-free pilot guarantee • Cancel anytime in one click
+                14-day pilot guarantee • {currentPlanObj.overage} • Cancel anytime
               </p>
             </div>
             <div className="text-right">
@@ -301,7 +307,7 @@ function BillingContent() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
             <div className="flex items-center gap-2 text-[11px] text-slate-400">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Encrypted workspace provisioning • Instant activation</span>
+              <span>TLS encrypted workspace provisioning • Instant activation</span>
             </div>
 
             <button
