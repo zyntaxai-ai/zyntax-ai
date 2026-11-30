@@ -26,7 +26,8 @@ import {
   HelpCircle,
   Lock,
   Activity,
-  Bot
+  Bot,
+  Layers
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -35,8 +36,6 @@ type NicheType = "dental" | "realestate" | "consulting";
 interface ScenarioData {
   title: string;
   badge: string;
-  caller: string;
-  phone: string;
   transcript: { speaker: "Caller" | "Zyntax AI"; text: string }[];
   outcome: string;
   smsSent: string;
@@ -44,82 +43,76 @@ interface ScenarioData {
 
 const SCENARIOS: Record<NicheType, ScenarioData> = {
   dental: {
-    title: "Dental Clinic Emergency & Checkup Triage",
+    title: "Dental Clinic Front-Desk & Appointment Triage",
     badge: "Dental Receptionist AI",
-    caller: "Priya Sharma",
-    phone: "+91 98260 44120",
     transcript: [
       {
         speaker: "Zyntax AI",
-        text: "Good afternoon! Thank you for calling BrightSmile Dental. All front-desk lines are currently assisting patients—how can I help you today?"
+        text: "Good afternoon! Thank you for calling BrightSmile Dental. This call may be recorded for quality and scheduling accuracy. All front-desk lines are currently assisting patients—how can I help you today?"
       },
       {
         speaker: "Caller",
-        text: "Hi, I have severe tooth sensitivity and need an appointment today if possible."
+        text: "Hi, I need to book a routine dental cleaning and exam this week if possible."
       },
       {
         speaker: "Zyntax AI",
-        text: "I can definitely get you prioritized for an urgent exam. We have a 4:30 PM slot open with Dr. Mehta today. Shall I lock that in and text you the clinic location?"
+        text: "I can help get you scheduled right away. We have a 4:30 PM slot open with Dr. Mehta today. Shall I reserve that time and text you our clinic address?"
       },
       {
         speaker: "Caller",
         text: "Yes, 4:30 PM works great. Thank you!"
       }
     ],
-    outcome: "Appointment Booked • 4:30 PM Today ($250 Case Value)",
-    smsSent: "Confirmed: Dental Exam at 4:30 PM today. Reply R to reschedule."
+    outcome: "Appointment Slot Reserved • 4:30 PM Today (Sample Walkthrough)",
+    smsSent: "BrightSmile Dental: Your 4:30 PM appointment request is logged. Reply STOP to opt out."
   },
   realestate: {
-    title: "High-Intent Property Buyer & Site Visit Qualification",
+    title: "Property Buyer Inquiry & Site Visit Scheduling",
     badge: "Real Estate Concierge AI",
-    caller: "Rohan Verma",
-    phone: "+91 99812 77310",
     transcript: [
       {
         speaker: "Zyntax AI",
-        text: "Hello! You've reached Apex Realty Group. Our advisors are currently on site tours. Are you calling about a property listing or looking to schedule a visit?"
+        text: "Hello! You've reached Apex Realty Group. Please note this call may be recorded for scheduling. Our advisors are currently on site tours—are you calling about a listing or to book a visit?"
       },
       {
         speaker: "Caller",
-        text: "I saw your 3BHK listing in Arera Colony and wanted to know if it's still available for a visit this weekend."
+        text: "I saw your 3BHK listing in Arera Colony and wanted to know if it's available for a visit this weekend."
       },
       {
         speaker: "Zyntax AI",
-        text: "Yes, that unit is still active! Are you looking for personal residence or investment, and does Saturday at 11:00 AM work for a private walkthrough?"
+        text: "Yes, that property is active! Are you looking for personal residence or investment, and does Saturday at 11:00 AM work for a walkthrough?"
       },
       {
         speaker: "Caller",
         text: "Personal residence, and Saturday 11 AM is perfect."
       }
     ],
-    outcome: "Site Visit Scheduled • Sat 11:00 AM ($1,200 Commission Lead)",
-    smsSent: "Confirmed: 3BHK Private Walkthrough on Saturday at 11:00 AM."
+    outcome: "Site Visit Requested • Sat 11:00 AM (Sample Walkthrough)",
+    smsSent: "Apex Realty: Walkthrough requested for Sat 11:00 AM. Reply STOP to opt out."
   },
   consulting: {
-    title: "B2B Strategy & Discovery Call Qualification",
+    title: "B2B Strategy & Discovery Call Intake",
     badge: "Consulting Intake AI",
-    caller: "Ananya Kapoor",
-    phone: "+91 91098 33219",
     transcript: [
       {
         speaker: "Zyntax AI",
-        text: "Hi! Thanks for calling ScaleOps Advisory. Our partners are in a client workshop right now. Would you like to book a 15-minute discovery session?"
+        text: "Hi! Thanks for calling ScaleOps Advisory. This call may be recorded for intake accuracy. Our team is currently in a client workshop—would you like to schedule a 15-minute discovery call?"
       },
       {
         speaker: "Caller",
-        text: "Yes, we're looking for help automating our outbound sales pipeline next quarter."
+        text: "Yes, we're looking for help automating our inbound lead follow-up next quarter."
       },
       {
         speaker: "Zyntax AI",
-        text: "Understood—our B2B automation team handles that directly. I have tomorrow at 2:00 PM IST open on the partner calendar. Should I send the calendar invite?"
+        text: "Understood—our automation team handles that directly. I have tomorrow at 2:00 PM open on the partner calendar. Should I send a confirmation text?"
       },
       {
         speaker: "Caller",
         text: "Please do, that sounds great."
       }
     ],
-    outcome: "Discovery Call Booked • Tomorrow 2:00 PM ($800 Retainer Lead)",
-    smsSent: "Calendar Invite Sent: ScaleOps Discovery Call tomorrow at 2:00 PM."
+    outcome: "Discovery Call Logged • Tomorrow 2:00 PM (Sample Walkthrough)",
+    smsSent: "ScaleOps: Discovery call requested for tomorrow at 2:00 PM. Reply STOP to opt out."
   }
 };
 
@@ -134,13 +127,14 @@ export default function HomePage() {
   const [activeStep, setActiveStep] = useState<number>(4);
   const [playingSim, setPlayingSim] = useState(false);
   const [demoPhone, setDemoPhone] = useState("");
+  const [demoConsent, setDemoConsent] = useState(false);
   const [calling, setCalling] = useState(false);
   const [callStatus, setCallStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Missed-Call ROI Calculator State
-  const [missedCallsPerWeek, setMissedCallsPerWeek] = useState(18);
-  const [avgCaseValue, setAvgCaseValue] = useState(350);
-  const [closeRate, setCloseRate] = useState(35);
+  // Conservative Missed-Call ROI Calculator State
+  const [missedCallsPerWeek, setMissedCallsPerWeek] = useState(15);
+  const [avgCaseValue, setAvgCaseValue] = useState(300);
+  const [closeRate, setCloseRate] = useState(20);
 
   // FAQ Accordion State
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -179,7 +173,6 @@ export default function HomePage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Replay conversation step-by-step
   useEffect(() => {
     if (!playingSim) return;
     if (activeStep >= SCENARIOS[selectedNiche].transcript.length) {
@@ -210,6 +203,26 @@ export default function HomePage() {
   const handleTriggerLiveCall = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!demoPhone.trim()) return;
+
+    if (!demoConsent) {
+      setCallStatus({
+        ok: false,
+        text: "Please check the consent box confirming you own this phone number before placing a test call."
+      });
+      return;
+    }
+
+    // Client-side 1 call per number per day check
+    const normalized = demoPhone.replace(/[^\d+]/g, "");
+    const todayKey = `zyntax_demo_${normalized}_${new Date().toISOString().slice(0, 10)}`;
+    if (localStorage.getItem(todayKey)) {
+      setCallStatus({
+        ok: false,
+        text: "Daily limit reached: Only 1 live test call per phone number per day is allowed to prevent abuse."
+      });
+      return;
+    }
+
     setCalling(true);
     setCallStatus(null);
 
@@ -218,15 +231,17 @@ export default function HomePage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          phone: demoPhone,
-          niche: selectedNiche
+          phone: normalized,
+          niche: selectedNiche,
+          consent: true
         })
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        localStorage.setItem(todayKey, "1");
         setCallStatus({
           ok: true,
-          text: data.message || `Dialing ${demoPhone} now! Answer your phone to hear Zyntax AI.`
+          text: data.message || `Dialing ${normalized} now! Answer your phone to test the AI greeting.`
         });
       } else {
         setCallStatus({
@@ -234,7 +249,7 @@ export default function HomePage() {
           text:
             data.error ||
             data.message ||
-            "Could not initiate call. Make sure your number is verified in Twilio Trial Caller IDs."
+            "Could not initiate call. Verify your number in Twilio Caller IDs or try again tomorrow."
         });
       }
     } catch {
@@ -245,15 +260,15 @@ export default function HomePage() {
   };
 
   const monthlyMissedCalls = Math.round(missedCallsPerWeek * 4.3);
-  const recoveredClients = Math.round(monthlyMissedCalls * (closeRate / 100));
-  const monthlyLostRevenue = recoveredClients * avgCaseValue;
-  const annualLostRevenue = monthlyLostRevenue * 12;
+  const estimatedClients = Math.round(monthlyMissedCalls * (closeRate / 100));
+  const estimatedMonthlyRevenue = estimatedClients * avgCaseValue;
+  const estimatedAnnualRevenue = estimatedMonthlyRevenue * 12;
 
   const currentScenario = SCENARIOS[selectedNiche];
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 selection:bg-emerald-500/30">
-      {/* Sticky Top Navbar: Logo Dropdown on Left, Clean CTA on Right (No Side Three-Dot) */}
+      {/* Sticky Top Navbar */}
       <header className="sticky top-0 z-50 bg-[#0B0F19]/90 backdrop-blur-md border-b border-[#1F2937]">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
           {/* Clickable Brand Logo Dropdown */}
@@ -282,7 +297,6 @@ export default function HomePage() {
               </div>
             </button>
 
-            {/* Dropdown Menu Opened Only by Clicking Logo */}
             {menuOpen && (
               <div className="absolute left-0 top-14 w-64 bg-[#111827] border border-[#1F2937] rounded-xl shadow-2xl py-2 z-50">
                 {userEmail && (
@@ -309,7 +323,16 @@ export default function HomePage() {
                   className="flex items-center gap-3 px-4 py-2.5 text-xs text-slate-200 hover:bg-[#1F2937] transition"
                 >
                   <Calculator className="w-4 h-4 text-cyan-400" />
-                  <span>ROI Calculator</span>
+                  <span>ROI Estimator</span>
+                </a>
+
+                <a
+                  href="#integrations"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 px-4 py-2.5 text-xs text-slate-200 hover:bg-[#1F2937] transition"
+                >
+                  <Layers className="w-4 h-4 text-purple-400" />
+                  <span>Integrations</span>
                 </a>
 
                 <a
@@ -366,7 +389,7 @@ export default function HomePage() {
                       className="flex items-center gap-3 px-4 py-2.5 text-xs font-bold text-emerald-400 hover:bg-[#1F2937] transition"
                     >
                       <Sparkles className="w-4 h-4" />
-                      <span>Start 7-Day Free Pilot</span>
+                      <span>Apply for Free Pilot</span>
                     </a>
                     <a
                       href="/login"
@@ -382,7 +405,7 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Right Side: Clean Action Button Only (No Three-Dot) */}
+          {/* Right Side CTA */}
           <div className="flex items-center">
             {!checkingAuth && userEmail ? (
               <a
@@ -413,7 +436,7 @@ export default function HomePage() {
         <section className="text-center max-w-3xl mx-auto space-y-6 pt-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono font-bold">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>Sub-500ms Voice AI • Instant Missed-Call Recovery</span>
+            <span>24/7 AI Call Triage • Instant Missed-Call SMS Follow-Up</span>
           </div>
 
           <h1 className="text-4xl md:text-6xl font-black text-white tracking-tight leading-[1.1]">
@@ -424,7 +447,7 @@ export default function HomePage() {
           </h1>
 
           <p className="text-sm md:text-base text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            Zyntax AI answers unanswered business calls in under half a second, qualifies caller intent, books appointments directly onto your calendar, and triggers instant SMS confirmations.
+            Zyntax AI answers unanswered business calls immediately, captures caller intent and preferred appointment times, logs every inquiry to your live dashboard, and sends instant SMS confirmations.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -440,12 +463,34 @@ export default function HomePage() {
               className="bg-[#111827] hover:bg-[#1F2937] border border-[#1F2937] text-white font-bold px-6 py-3.5 rounded-xl text-xs flex items-center gap-2 transition"
             >
               <Calculator className="w-4 h-4 text-cyan-400" />
-              <span>Calculate Lost Revenue</span>
+              <span>Estimate Missed Revenue</span>
             </a>
           </div>
         </section>
 
-        {/* Section 1: Real Call Scenario (Interactive Transcript + Live Twilio Outbound Dialer) */}
+        {/* Founding Pilot Banner (Honest Early-Stage Social Proof Strategy) */}
+        <section className="bg-gradient-to-r from-emerald-950/30 via-[#111827] to-cyan-950/20 border border-emerald-500/30 rounded-2xl p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">
+              Founding Pilot Cohort • Limited to 5 Clinics &amp; Agencies
+            </span>
+            <h2 className="text-lg md:text-xl font-black text-white">
+              Run a Free 14-Day Pilot &amp; Benchmark Your Real Call Recovery
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              We are onboarding 5 dental practices and real estate teams for a hands-on pilot. Track every answered call, booked appointment, and estimated revenue recovered with zero setup fees.
+            </p>
+          </div>
+          <a
+            href="/signup"
+            className="shrink-0 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-5 py-3 rounded-xl text-xs flex items-center gap-2 transition"
+          >
+            <span>Claim Pilot Spot</span>
+            <ArrowRight className="w-4 h-4" />
+          </a>
+        </section>
+
+        {/* Section 1: Real Call Scenario */}
         <section id="real-call-scenario" className="scroll-mt-24 space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="text-emerald-400 text-xs font-mono font-bold uppercase tracking-wider">
@@ -455,7 +500,7 @@ export default function HomePage() {
               Experience Live AI Voice Triage
             </h2>
             <p className="text-xs md:text-sm text-slate-400">
-              Switch industry personas to inspect how Zyntax AI handles objections and books appointments—or trigger a real call to your own mobile phone.
+              Preview sample call flows below—complete with call-recording disclosure and SMS opt-out compliance—or request a live test call to your own phone.
             </p>
           </div>
 
@@ -491,7 +536,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid lg:grid-cols-12 gap-6 items-stretch">
-            {/* Left 7 Cols: Interactive Call Transcript Simulation */}
+            {/* Left 7 Cols: Sample Transcript */}
             <div className="lg:col-span-7 bg-[#111827] border border-[#1F2937] rounded-2xl p-6 flex flex-col justify-between space-y-5">
               <div>
                 <div className="flex items-center justify-between pb-4 border-b border-[#1F2937]">
@@ -515,13 +560,12 @@ export default function HomePage() {
                     ) : (
                       <>
                         <Play className="w-3.5 h-3.5" />
-                        <span>Replay Call</span>
+                        <span>Replay Sample</span>
                       </>
                     )}
                   </button>
                 </div>
 
-                {/* Transcript Bubbles */}
                 <div className="space-y-3 py-4 max-h-80 overflow-y-auto">
                   {currentScenario.transcript.slice(0, activeStep).map((line, idx) => {
                     const isAI = line.speaker === "Zyntax AI";
@@ -551,35 +595,35 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Outcome Banner */}
               <div className="bg-[#0B0F19] border border-emerald-500/30 rounded-xl p-3.5 space-y-1.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{currentScenario.outcome}</span>
                 </div>
                 <div className="text-[11px] font-mono text-slate-400 pl-6">
-                  SMS Triggered: &ldquo;{currentScenario.smsSent}&rdquo;
+                  SMS Follow-Up: &ldquo;{currentScenario.smsSent}&rdquo;
                 </div>
               </div>
             </div>
 
-            {/* Right 5 Cols: Live Twilio Outbound Test Dialer */}
-            <div className="lg:col-span-5 bg-gradient-to-b from-[#111827] to-[#0B0F19] border border-[#1F2937] rounded-2xl p-6 flex flex-col justify-between space-y-6">
-              <div className="space-y-3">
+            {/* Right 5 Cols: Protected Live Test Dialer */}
+            <div className="lg:col-span-5 bg-gradient-to-b from-[#111827] to-[#0B0F19] border border-[#1F2937] rounded-2xl p-6 flex flex-col justify-between space-y-5">
+              <div className="space-y-2.5">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                   <PhoneForwarded className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-black text-white">Test Live AI Call on Your Phone</h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Enter your mobile number below. Our Twilio voice engine will dial you immediately with the{" "}
-                  <span className="text-emerald-400 font-semibold capitalize">{selectedNiche}</span> receptionist persona.
+                  Enter your own mobile number to hear the{" "}
+                  <span className="text-emerald-400 font-semibold capitalize">{selectedNiche}</span> AI receptionist live. Limited to{" "}
+                  <span className="text-slate-200 font-semibold">1 test call per number per day</span>.
                 </p>
               </div>
 
               <form onSubmit={handleTriggerLiveCall} className="space-y-4">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-400 mb-1.5">
-                    Mobile Number (Include Country Code, e.g. +91)
+                    Your Mobile Number (Include Country Code, e.g. +91 or +1)
                   </label>
                   <input
                     type="tel"
@@ -591,6 +635,20 @@ export default function HomePage() {
                   />
                 </div>
 
+                {/* Mandatory Consent Checkbox */}
+                <label className="flex items-start gap-2.5 text-[11px] text-slate-400 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={demoConsent}
+                    onChange={(e) => setDemoConsent(e.target.checked)}
+                    className="mt-0.5 rounded border-slate-700 bg-[#0B0F19] text-emerald-500 focus:ring-emerald-500"
+                  />
+                  <span>
+                    I confirm this is my own phone number and consent to receive one automated demo call and SMS summary (reply STOP to opt out).
+                  </span>
+                </label>
+
                 <button
                   type="submit"
                   disabled={calling}
@@ -599,7 +657,7 @@ export default function HomePage() {
                   {calling ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Initiating Twilio Call...</span>
+                      <span>Initiating Call...</span>
                     </>
                   ) : (
                     <>
@@ -624,23 +682,23 @@ export default function HomePage() {
 
               <div className="pt-3 border-t border-[#1F2937] text-[11px] text-slate-500 flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Powered by Twilio Voice &amp; Zyntax Low-Latency Neural TTS</span>
+                <span>Includes automated call-recording notice &amp; daily rate protection</span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Section 2: Missed-Call ROI Calculator */}
+        {/* Section 2: Conservative Missed-Call ROI Estimator */}
         <section id="roi-calculator" className="scroll-mt-24 space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="text-cyan-400 text-xs font-mono font-bold uppercase tracking-wider">
-              Interactive Revenue Leak Audit
+              Interactive Revenue Estimator
             </span>
             <h2 className="text-2xl md:text-4xl font-black text-white">
-              Missed-Call ROI Calculator
+              Missed-Call Revenue Estimator
             </h2>
             <p className="text-xs md:text-sm text-slate-400">
-              85% of callers who reach voicemail never leave a message—they call your next competitor on Google. Slide to calculate your recoverable pipeline.
+              Most callers who reach voicemail hang up without leaving a message and call another provider. Adjust the sliders below to estimate your recoverable pipeline.
             </p>
           </div>
 
@@ -654,21 +712,16 @@ export default function HomePage() {
                 <input
                   type="range"
                   min={2}
-                  max={120}
+                  max={100}
                   value={missedCallsPerWeek}
                   onChange={(e) => setMissedCallsPerWeek(Number(e.target.value))}
                   className="w-full accent-emerald-500 cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
-                  <span>2 calls</span>
-                  <span>60 calls</span>
-                  <span>120 calls</span>
-                </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-2">
-                  <span className="text-slate-300 font-medium">Average Client / Treatment / Deal Value</span>
+                  <span className="text-slate-300 font-medium">Average Client / Treatment Value</span>
                   <span className="font-mono font-bold text-cyan-400">${avgCaseValue.toLocaleString()}</span>
                 </div>
                 <input
@@ -680,22 +733,17 @@ export default function HomePage() {
                   onChange={(e) => setAvgCaseValue(Number(e.target.value))}
                   className="w-full accent-cyan-400 cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
-                  <span>$100</span>
-                  <span>$2,500</span>
-                  <span>$5,000</span>
-                </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs mb-2">
-                  <span className="text-slate-300 font-medium">AI Booking Conversion Rate</span>
+                  <span className="text-slate-300 font-medium">Assumed Booking Conversion Rate (Estimate)</span>
                   <span className="font-mono font-bold text-amber-400">{closeRate}%</span>
                 </div>
                 <input
                   type="range"
-                  min={15}
-                  max={65}
+                  min={10}
+                  max={50}
                   step={5}
                   value={closeRate}
                   onChange={(e) => setCloseRate(Number(e.target.value))}
@@ -707,22 +755,25 @@ export default function HomePage() {
             <div className="lg:col-span-5 bg-[#0B0F19] border border-emerald-500/30 rounded-2xl p-6 space-y-5">
               <div className="space-y-1">
                 <div className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">
-                  Monthly Recovered Pipeline
+                  Estimated Monthly Recoverable Pipeline
                 </div>
                 <div className="text-4xl md:text-5xl font-black text-emerald-400 font-mono">
-                  ${monthlyLostRevenue.toLocaleString()}
+                  ${estimatedMonthlyRevenue.toLocaleString()}
                 </div>
+                <p className="text-[10px] text-slate-500">
+                  *Illustrative estimate based on your slider inputs; actual results vary by practice and call volume.
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[#1F2937] text-xs">
                 <div>
-                  <div className="text-slate-500 text-[11px]">Recovered Clients / Mo</div>
-                  <div className="font-bold text-white font-mono text-base">+{recoveredClients}</div>
+                  <div className="text-slate-500 text-[11px]">Est. Booked Clients / Mo</div>
+                  <div className="font-bold text-white font-mono text-base">~{estimatedClients}</div>
                 </div>
                 <div>
-                  <div className="text-slate-500 text-[11px]">Annualized Impact</div>
+                  <div className="text-slate-500 text-[11px]">Est. Annualized Value</div>
                   <div className="font-bold text-cyan-400 font-mono text-base">
-                    ${annualLostRevenue.toLocaleString()}
+                    ${estimatedAnnualRevenue.toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -731,76 +782,74 @@ export default function HomePage() {
                 href={userEmail ? "/dashboard" : "/signup"}
                 className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 rounded-xl text-xs flex items-center justify-center gap-2 transition"
               >
-                <span>{userEmail ? "Open Live Console" : "Capture This Revenue Free"}</span>
+                <span>{userEmail ? "Open Live Console" : "Test With a Free Pilot"}</span>
                 <ArrowRight className="w-4 h-4" />
               </a>
             </div>
           </div>
         </section>
 
-        {/* How It Works Architecture */}
-        <section className="space-y-8">
+        {/* Integrations Section */}
+        <section id="integrations" className="scroll-mt-24 space-y-8">
           <div className="text-center max-w-xl mx-auto space-y-2">
-            <span className="text-emerald-400 text-xs font-mono font-bold uppercase tracking-wider">
-              Zero-Friction Deployment
+            <span className="text-purple-400 text-xs font-mono font-bold uppercase tracking-wider">
+              Connected Stack
             </span>
             <h2 className="text-2xl md:text-3xl font-black text-white">
-              Live on Your Existing Number in 3 Minutes
+              Works With Your Existing Phone &amp; Tools
             </h2>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               {
-                icon: Clock,
-                step: "01",
-                title: "Conditional Call Forwarding",
-                desc: "Keep your existing clinic or office number. Forward only unanswered or after-hours calls to your dedicated Zyntax AI line."
+                name: "Twilio Voice & SMS",
+                status: "Live",
+                desc: "Carrier-grade inbound call routing, speech capture, and automated SMS confirmations."
               },
               {
-                icon: Zap,
-                step: "02",
-                title: "Sub-500ms AI Triage",
-                desc: "Zyntax AI greets callers naturally, answers FAQs, qualifies urgency, and filters spam calls automatically."
+                name: "Google Calendar & Outlook",
+                status: "Live",
+                desc: "Syncs appointment requests and sends instant scheduling links to callers."
               },
               {
-                icon: MessageSquare,
-                step: "03",
-                title: "Calendar & Instant SMS Sync",
-                desc: "Confirmed appointments sync to your calendar while the caller receives an instant SMS confirmation link."
+                name: "HubSpot, Zoho & Webhooks",
+                status: "Live",
+                desc: "Push captured caller transcripts and lead details directly into your CRM via REST webhooks."
+              },
+              {
+                name: "Dentrix & Open Dental",
+                status: "Pilot Sync",
+                desc: "Non-PHI front-desk appointment triage designed to keep clinical records separate."
               }
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.step}
-                  className="bg-[#111827] border border-[#1F2937] rounded-2xl p-6 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className="font-mono text-xs font-bold text-slate-500">STEP {item.step}</span>
-                  </div>
-                  <h3 className="font-bold text-base text-white">{item.title}</h3>
-                  <p className="text-xs text-slate-400 leading-relaxed">{item.desc}</p>
+            ].map((item) => (
+              <div
+                key={item.name}
+                className="bg-[#111827] border border-[#1F2937] rounded-2xl p-5 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-white">{item.name}</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    {item.status}
+                  </span>
                 </div>
-              );
-            })}
+                <p className="text-xs text-slate-400 leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
           </div>
         </section>
 
-        {/* Section 3: Pricing Plans */}
+        {/* Section 3: Pricing Plans With Transparent Overages */}
         <section id="pricing" className="scroll-mt-24 space-y-8">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <span className="text-amber-400 text-xs font-mono font-bold uppercase tracking-wider">
-              SaaS Subscription Tiers
+              Transparent SaaS Pricing
             </span>
             <h2 className="text-2xl md:text-4xl font-black text-white">
-              Pays for Itself With One Recovered Client
+              Predictable Plans With Clear Usage Rates
             </h2>
             <p className="text-xs md:text-sm text-slate-400">
-              Start with a 7-day free pilot. Upgrade, downgrade, or cancel anytime with one click.
+              Every plan includes a 14-day pilot period and transparent per-minute overage pricing—no hidden telephony markups.
             </p>
           </div>
 
@@ -809,11 +858,13 @@ export default function HomePage() {
               {
                 name: "Starter",
                 price: "$199",
+                overage: "$0.35 / extra AI minute",
                 desc: "Ideal for solo practitioners & boutique offices",
                 features: [
                   "24/7 AI Voice Receptionist",
-                  "Instant Missed-Call SMS Auto-Reply",
-                  "Up to 300 AI voice minutes / mo",
+                  "Automated Call-Recording Disclosure",
+                  "300 included AI voice minutes / mo",
+                  "$0.35/min overage rate thereafter",
                   "Real-time Telemetry Dashboard"
                 ]
               },
@@ -821,24 +872,27 @@ export default function HomePage() {
                 name: "Growth",
                 price: "$299",
                 popular: true,
+                overage: "$0.28 / extra AI minute",
                 desc: "Built for busy clinics, brokerages & growing teams",
                 features: [
                   "Unlimited Concurrent Inbound Calls",
-                  "Direct Calendar & CRM Webhook Sync",
-                  "Custom Industry Triage Personas",
-                  "Up to 1,000 AI voice minutes / mo",
+                  "Calendar & CRM Webhook Integration",
+                  "1,000 included AI voice minutes / mo",
+                  "$0.28/min overage rate thereafter",
                   "Instant Human Takeover Toggle"
                 ]
               },
               {
                 name: "Enterprise",
                 price: "$599",
+                overage: "$0.22 / extra AI minute",
                 desc: "For multi-location networks & high-volume desks",
                 features: [
                   "Dedicated Twilio SIP Trunking",
                   "Custom Neural Voice & Multi-Language",
-                  "Up to 3,000 AI voice minutes / mo",
-                  "Priority 24/7 Security & Solutions Support"
+                  "3,000 included AI voice minutes / mo",
+                  "$0.22/min overage rate thereafter",
+                  "Priority Engineer Support"
                 ]
               }
             ].map((plan) => (
@@ -859,9 +913,12 @@ export default function HomePage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-black text-white">{plan.price}</span>
-                    <span className="text-xs text-slate-400">/month</span>
+                  <div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-3xl font-black text-white">{plan.price}</span>
+                      <span className="text-xs text-slate-400">/month</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-cyan-400 mt-1">{plan.overage}</div>
                   </div>
                   <p className="text-xs text-slate-400">{plan.desc}</p>
                   <ul className="space-y-2.5 pt-2">
@@ -882,36 +939,44 @@ export default function HomePage() {
                       : "bg-[#0B0F19] hover:bg-[#1F2937] text-white border border-[#1F2937]"
                   }`}
                 >
-                  {userEmail ? `Upgrade to ${plan.name}` : `Choose ${plan.name} Plan`}
+                  {userEmail ? `Select ${plan.name}` : `Start Pilot With ${plan.name}`}
                 </a>
               </div>
             ))}
           </div>
         </section>
 
-        {/* FAQ Section */}
+        {/* Complete FAQ Section */}
         <section className="max-w-3xl mx-auto space-y-6">
           <div className="text-center space-y-2">
             <span className="text-slate-400 text-xs font-mono font-bold uppercase tracking-wider flex items-center justify-center gap-1.5">
               <HelpCircle className="w-3.5 h-3.5 text-emerald-400" />
               <span>Frequently Asked Questions</span>
             </span>
-            <h2 className="text-2xl font-black text-white">Common Deployment Questions</h2>
+            <h2 className="text-2xl font-black text-white">Compliance, Pricing &amp; Setup FAQ</h2>
           </div>
 
           <div className="space-y-3">
             {[
               {
+                q: "How does Zyntax AI handle HIPAA and patient privacy for dental clinics?",
+                a: "Zyntax AI is built strictly for front-desk scheduling triage (caller name, callback number, and requested appointment time). We do not collect, store, or process Protected Health Information (PHI), medical histories, or diagnostic records."
+              },
+              {
+                q: "Are callers notified that calls are recorded and how do SMS opt-outs work?",
+                a: "Yes. Every inbound and outbound AI greeting includes a call-recording disclosure, and every automated SMS includes standard STOP opt-out handling so recipients can unsubscribe immediately."
+              },
+              {
+                q: "What happens if my clinic goes over the included monthly AI minutes?",
+                a: "Service never cuts off mid-call. Additional minutes are billed transparently at your plan's flat overage rate ($0.35/min on Starter, $0.28/min on Growth, or $0.22/min on Enterprise), and you can track usage live in your dashboard."
+              },
+              {
                 q: "Do I need to change my existing business phone number?",
-                a: "No. You keep your current phone number and simply turn on conditional call forwarding (when busy or unanswered after 3 rings) to your dedicated Zyntax AI number."
+                a: "No. Keep your existing business number and enable conditional call forwarding (when busy or unanswered) to your dedicated Zyntax AI number."
               },
               {
-                q: "Can my staff take over a call manually anytime?",
-                a: "Yes. Inside your live Telemetry Dashboard, the Human Takeover toggle lets you pause AI auto-answering or route urgent callers straight to your front desk."
-              },
-              {
-                q: "How fast does Zyntax AI respond during a live call?",
-                a: "Our voice pipeline processes speech and responds in under 500 milliseconds, ensuring natural back-and-forth conversation without awkward robotic delays."
+                q: "Can my staff take over calls manually at any time?",
+                a: "Yes. Your Telemetry Dashboard includes a one-click Human Takeover toggle to route calls straight back to your front desk whenever needed."
               }
             ].map((item, i) => (
               <div
@@ -941,26 +1006,34 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-[#1F2937] py-8 px-5">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
+      {/* Footer With About, Contact, Privacy & Terms Links */}
+      <footer className="border-t border-[#1F2937] py-10 px-5">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-slate-500">
+          <div className="flex items-center gap-2.5">
             <img
               src="/logo.png"
               alt="Zyntax AI"
               className="w-6 h-6 rounded object-cover border border-cyan-500/40"
             />
             <span className="font-bold text-slate-300">Zyntax AI</span>
-            <span>• Automated Lead-Retention Infrastructure</span>
+            <span>• Front-Desk Voice &amp; SMS Scheduling Infrastructure</span>
           </div>
-          <div className="flex items-center gap-4">
+
+          <div className="flex flex-wrap items-center justify-center gap-5 text-slate-400">
+            <a href="/about" className="hover:text-white transition">About</a>
+            <a href="/contact" className="hover:text-white transition">Contact</a>
+            <a href="/privacy" className="hover:text-white transition">Privacy Policy</a>
+            <a href="/terms" className="hover:text-white transition">Terms of Service</a>
+          </div>
+
+          <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
               <Lock className="w-3.5 h-3.5 text-emerald-400" />
-              <span>SOC2-Ready Encryption</span>
+              <span>TLS Encrypted</span>
             </span>
             <span className="flex items-center gap-1">
               <Activity className="w-3.5 h-3.5 text-cyan-400" />
-              <span>99.9% Telephony Uptime</span>
+              <span>Non-PHI Triage</span>
             </span>
           </div>
         </div>
