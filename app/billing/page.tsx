@@ -22,7 +22,7 @@ const PLANS = [
     inrPrice: "₹16,500",
     minutes: "300 AI voice minutes / mo",
     overage: "$0.35 / extra AI minute",
-    paymentUrl: " https://rzp.io/rzp/r53gPMW ",
+    paymentUrl: "https://rzp.io/rzp/r53gPMW",
     desc: "Ideal for solo practitioners & boutique offices",
     features: [
       "24/7 AI Voice Receptionist",
@@ -35,12 +35,12 @@ const PLANS = [
   {
     id: "growth",
     name: "Growth",
-    price: 299,https:
+    price: 299,
     inrPrice: "₹24,900",
     minutes: "1,000 AI voice minutes / mo",
     overage: "$0.28 / extra AI minute",
     popular: true,
-    paymentUrl: " https://rzp.io/rzp/3eQDS7V ",
+    paymentUrl: "https://rzp.io/rzp/3eQDS7V",
     desc: "Built for busy clinics, brokerages & growing teams",
     features: [
       "Unlimited Concurrent Inbound Calls",
@@ -57,7 +57,7 @@ const PLANS = [
     inrPrice: "₹49,900",
     minutes: "3,000 AI voice minutes / mo",
     overage: "$0.22 / extra AI minute",
-    paymentUrl: " https://rzp.io/rzp/w3BVMlv ",
+    paymentUrl: "https://rzp.io/rzp/w3BVMlv",
     desc: "For multi-location networks & high-volume desks",
     features: [
       "Dedicated Twilio SIP Trunking",
@@ -318,7 +318,7 @@ function BillingContent() {
               {activating ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Processing...</span>
+                  <span>Redirecting to Razorpay...</span>
                 </>
               ) : (
                 <>
@@ -328,8 +328,7 @@ function BillingContent() {
                     <Zap className="w-4 h-4" />
                   )}
                   <span>
-                    {currentPlanObj.paymentUrl ? "Proceed to Payment" : "Activate"}{" "}
-                    {currentPlanObj.name} (
+                    Proceed to Payment — {currentPlanObj.name} (
                     {currency === "USD" ? `$${currentPlanObj.price}` : currentPlanObj.inrPrice}/mo)
                   </span>
                 </>
