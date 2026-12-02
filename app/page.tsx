@@ -13,10 +13,10 @@ import {
   MessageSquare,
   CalendarCheck,
   Zap,
-  AlertTriangle
+  AlertTriangle,
+  LayoutDashboard,
+  LogOut
 } from "lucide-react";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 export default function HomePage() {
@@ -48,6 +48,16 @@ export default function HomePage() {
     }
     checkAuth();
   }, []);
+
+  const handleLogout = async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+    }
+    localStorage.removeItem("zyntax_user");
+    localStorage.removeItem("zyntax_active_plan");
+    setIsLoggedIn(false);
+    window.location.href = "/";
+  };
 
   const handleClaimPilot = () => {
     if (!isLoggedIn) {
@@ -105,7 +115,75 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col">
-      <Navbar />
+      {/* Inline Navbar */}
+      <header className="sticky top-0 z-40 border-b border-[#1F2937] bg-[#0B0F19]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between">
+          <a href="/" className="flex items-center space-x-2.5">
+            <img
+              src="/logo.png"
+              alt="Zyntax AI"
+              className="w-8 h-8 rounded-lg object-cover border border-cyan-500/40"
+            />
+            <span className="font-extrabold text-base tracking-tight text-white">Zyntax AI</span>
+          </a>
+
+          <nav className="hidden md:flex items-center space-x-7 text-xs font-medium text-slate-300">
+            <a href="/#demo" className="hover:text-white transition">
+              Live Voice Demo
+            </a>
+            <a href="/#calculator" className="hover:text-white transition">
+              ROI Calculator
+            </a>
+            <a href="/#pricing" className="hover:text-white transition">
+              Pricing
+            </a>
+            <a href="/about" className="hover:text-white transition">
+              About
+            </a>
+            <a href="/contact" className="hover:text-white transition">
+              Contact
+            </a>
+          </nav>
+
+          <div className="flex items-center space-x-3">
+            {isLoggedIn ? (
+              <>
+                <a
+                  href="/dashboard"
+                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-lg transition inline-flex items-center gap-1.5"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5" />
+                  <span>Dashboard</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="text-xs font-semibold text-slate-400 hover:text-rose-400 px-2.5 py-2 rounded-lg border border-[#1F2937] transition inline-flex items-center gap-1"
+                  title="Logout"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Logout</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <a
+                  href="/login"
+                  className="text-xs font-semibold text-slate-300 hover:text-white px-3 py-2 transition"
+                >
+                  Sign In
+                </a>
+                <a
+                  href="/signup?plan=pilot"
+                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-lg transition"
+                >
+                  Start 7-Day Free Pilot
+                </a>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
 
       <main className="flex-1">
         {/* Hero Section */}
@@ -315,7 +393,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Specialized Niche Playbooks (Why Clinics & Realtors Choose Zyntax AI) */}
+        {/* Specialized Niche Playbooks */}
         <section className="border-t border-[#1F2937] bg-[#0D1322] py-16">
           <div className="max-w-6xl mx-auto px-5 space-y-10">
             <div className="text-center space-y-2">
@@ -330,15 +408,13 @@ export default function HomePage() {
             <div className="grid md:grid-cols-2 gap-6">
               {/* Dental Clinic Card */}
               <div className="bg-[#111827] border border-cyan-500/30 rounded-2xl p-7 space-y-5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-cyan-500/10 flex items-center justify-center">
-                      <Stethoscope className="w-5 h-5 text-cyan-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black text-white">Clinic Growth Assistant</h3>
-                      <p className="text-[11px] text-cyan-400">For Dental &amp; Specialty Clinics</p>
-                    </div>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-cyan-500/10 flex items-center justify-center">
+                    <Stethoscope className="w-5 h-5 text-cyan-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-white">Clinic Growth Assistant</h3>
+                    <p className="text-[11px] text-cyan-400">For Dental &amp; Specialty Clinics</p>
                   </div>
                 </div>
 
@@ -371,15 +447,13 @@ export default function HomePage() {
 
               {/* Real Estate Card */}
               <div className="bg-[#111827] border border-emerald-500/30 rounded-2xl p-7 space-y-5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center">
-                      <Building2 className="w-5 h-5 text-emerald-400" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black text-white">Real Estate Lead Closer</h3>
-                      <p className="text-[11px] text-emerald-400">For Realtors, Builders &amp; Brokerages</p>
-                    </div>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center">
+                    <Building2 className="w-5 h-5 text-emerald-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-white">Real Estate Lead Closer</h3>
+                    <p className="text-[11px] text-emerald-400">For Realtors, Builders &amp; Brokerages</p>
                   </div>
                 </div>
 
@@ -470,7 +544,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Pricing Section with Functional Claim Pilot Spot */}
+        {/* Pricing Section */}
         <section id="pricing" className="border-t border-[#1F2937] bg-[#0D1322] py-20">
           <div className="max-w-6xl mx-auto px-5 space-y-10">
             <div className="text-center space-y-2">
@@ -609,7 +683,35 @@ export default function HomePage() {
         </section>
       </main>
 
-      <Footer />
+      {/* Inline Footer */}
+      <footer className="border-t border-[#1F2937] bg-[#0B0F19] py-10">
+        <div className="max-w-7xl mx-auto px-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="flex items-center space-x-2">
+            <img
+              src="/logo.png"
+              alt="Zyntax AI"
+              className="w-6 h-6 rounded object-cover border border-cyan-500/40"
+            />
+            <span className="font-bold text-white">Zyntax AI</span>
+            <span>• Automated Voice Triage &amp; Lead Closer</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <a href="/about" className="hover:text-white transition">
+              About
+            </a>
+            <a href="/contact" className="hover:text-white transition">
+              Contact
+            </a>
+            <a href="/privacy" className="hover:text-white transition">
+              Privacy Policy
+            </a>
+            <a href="/terms" className="hover:text-white transition">
+              Terms of Service
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
