@@ -18,28 +18,32 @@ const PLANS = [
   {
     id: "solo",
     name: "Solo Chair / Agent",
+    usdPrice: "$99",
     inrPrice: "₹8,999",
     minutes: "120 AI voice minutes / mo",
-    overage: "₹32 / extra AI minute",
-    paymentUrl: "", // Paste your ₹8,999 Razorpay link here
+    overage: "$0.38 / extra AI minute",
+    usdPaymentUrl: "", // Optional USD Razorpay link
+    inrPaymentUrl: "", // Paste your ₹8,999 Razorpay link here
     desc: "Affordable entry plan for solo doctors & independent realtors",
     features: [
+      "Zyntax AI Beta 2.0 access",
       "After-hours & overflow call answering",
       "Calendar appointment & visit booking",
-      "SMS confirmation & location pin",
       "Live call and booking dashboard"
     ]
   },
   {
     id: "starter",
     name: "Starter",
+    usdPrice: "$199",
     inrPrice: "₹16,500",
     minutes: "300 AI voice minutes / mo",
-    overage: "₹29 / extra AI minute",
-    paymentUrl: "https://rzp.io/rzp/r53gPMW",
+    overage: "$0.35 / extra AI minute",
+    usdPaymentUrl: "https://rzp.io/rzp/r53gPMW",
+    inrPaymentUrl: "https://rzp.io/rzp/r53gPMW",
     desc: "Ideal for active clinics & boutique offices",
     features: [
-      "24/7 Hinglish & English AI Receptionist",
+      "24/7 English & Hinglish AI Receptionist",
       "Calendar sync + automated reminders",
       "Dental urgent routing or buyer check",
       "Live call and booking dashboard"
@@ -48,14 +52,16 @@ const PLANS = [
   {
     id: "growth",
     name: "Growth",
+    usdPrice: "$299",
     inrPrice: "₹24,900",
     minutes: "850 AI voice minutes / mo",
-    overage: "₹25 / extra AI minute",
+    overage: "$0.28 / extra AI minute",
     popular: true,
-    paymentUrl: "https://rzp.io/rzp/3eQDS7V",
-    desc: "Built for busy clinics, brokerages & growing teams",
+    usdPaymentUrl: "https://rzp.io/rzp/3eQDS7V",
+    inrPaymentUrl: "https://rzp.io/rzp/3eQDS7V",
+    desc: "Unlocks Zyntax AI vAdvance for busy clinics & brokerages",
     features: [
-      "Everything in Starter + higher volume",
+      "Unlocks Zyntax AI vAdvance engine",
       "6-Month Patient Recall reminders",
       "Fast outbound inquiry follow-up",
       "Instant Human Takeover toggle"
@@ -64,15 +70,17 @@ const PLANS = [
   {
     id: "enterprise",
     name: "Enterprise",
+    usdPrice: "$599",
     inrPrice: "₹49,900",
     minutes: "2,000 AI voice minutes / mo",
-    overage: "₹22 / extra AI minute",
-    paymentUrl: "https://rzp.io/rzp/w3BVMlv",
+    overage: "$0.25 / extra AI minute",
+    usdPaymentUrl: "https://rzp.io/rzp/w3BVMlv",
+    inrPaymentUrl: "https://rzp.io/rzp/w3BVMlv",
     desc: "For multi-location networks & high-volume desks",
     features: [
-      "Multi-chair clinic or brokerage team",
+      "Full Zyntax AI vAdvance + multi-location",
       "Dedicated SIP trunking & custom scripts",
-      "CRM webhook & multi-location routing",
+      "CRM webhook & multi-chair routing",
       "Priority onboarding support"
     ]
   }
@@ -83,7 +91,8 @@ function BillingContent() {
   const initialPlan = searchParams.get("plan") || "growth";
 
   const [selectedPlan, setSelectedPlan] = useState<string>(initialPlan);
-  const [activePlan, setActivePlan] = useState<string>("7-Day Free Pilot");
+  const [currency, setCurrency] = useState<"USD" | "INR">("USD");
+  const [activePlan, setActivePlan] = useState<string>("7-Day Free Pilot (Beta 2.0)");
   const [activating, setActivating] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -131,11 +140,13 @@ function BillingContent() {
 
     setActivating(true);
     const chosen = PLANS.find((p) => p.id === selectedPlan) || PLANS[2];
+    const targetUrl = currency === "USD" ? chosen.usdPaymentUrl : chosen.inrPaymentUrl;
+    const displayPrice = currency === "USD" ? chosen.usdPrice : chosen.inrPrice;
 
     try {
-      if (!chosen.paymentUrl) {
+      if (!targetUrl) {
         setStatusNote(
-          "Solo plan payment link is being finalized. You can start your 7-Day Free Pilot from the dashboard with ₹0 due today."
+          "Solo plan payment link is being finalized. You can start your 7-Day Free Pilot from the dashboard with $0 due today."
         );
         return;
       }
@@ -157,14 +168,16 @@ function BillingContent() {
           .eq("user_id", session.user.id);
       }
 
-      localStorage.setItem("zyntax_active_plan", `${chosen.name} (${chosen.inrPrice}/mo)`);
-      window.location.href = chosen.paymentUrl;
+      localStorage.setItem("zyntax_active_plan", `${chosen.name} (${displayPrice}/mo)`);
+      window.location.href = targetUrl;
     } finally {
       setActivating(false);
     }
   };
 
   const currentPlanObj = PLANS.find((p) => p.id === selectedPlan) || PLANS[2];
+  const currentPriceLabel =
+    currency === "USD" ? currentPlanObj.usdPrice : currentPlanObj.inrPrice;
 
   if (checkingAuth) {
     return (
@@ -187,10 +200,34 @@ function BillingContent() {
             <span>{isAuthenticated ? "Back to Live Call & Booking Dashboard" : "Back to Home"}</span>
           </a>
 
-          <div className="flex items-center gap-2 bg-[#111827] border border-[#1F2937] px-3.5 py-1.5 rounded-lg text-xs">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="text-slate-400">Current Status:</span>
-            <span className="font-bold text-emerald-400">{activePlan}</span>
+          <div className="flex items-center gap-3">
+            {/* Dual Currency Toggle (USD $ / INR ₹) */}
+            <div className="bg-[#111827] border border-[#1F2937] rounded-xl p-1 flex text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setCurrency("USD")}
+                className={`px-3 py-1 rounded-lg transition ${
+                  currency === "USD" ? "bg-emerald-500 text-slate-950" : "text-slate-400"
+                }`}
+              >
+                USD ($)
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrency("INR")}
+                className={`px-3 py-1 rounded-lg transition ${
+                  currency === "INR" ? "bg-emerald-500 text-slate-950" : "text-slate-400"
+                }`}
+              >
+                INR (₹)
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#111827] border border-[#1F2937] px-3.5 py-1.5 rounded-lg text-xs">
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-slate-400">Status:</span>
+              <span className="font-bold text-emerald-400">{activePlan}</span>
+            </div>
           </div>
         </div>
 
@@ -227,7 +264,7 @@ function BillingContent() {
             Choose &amp; Activate Your Zyntax AI Plan
           </h1>
           <p className="text-xs text-slate-400">
-            All plans include calendar booking, Hinglish &amp; English voice support, and transparent per-minute overage rates.
+            Select USD ($) or INR (₹) checkout. Growth and Enterprise plans automatically unlock Zyntax AI vAdvance.
           </p>
         </div>
 
@@ -257,7 +294,9 @@ function BillingContent() {
 
                   <div>
                     <div className="flex items-baseline gap-1">
-                      <span className="text-3xl font-black text-white">{plan.inrPrice}</span>
+                      <span className="text-3xl font-black text-white">
+                        {currency === "USD" ? plan.usdPrice : plan.inrPrice}
+                      </span>
                       <span className="text-xs text-slate-400">/month</span>
                     </div>
                     <div className="text-[11px] font-mono text-cyan-400 mt-1">{plan.minutes}</div>
@@ -298,15 +337,15 @@ function BillingContent() {
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-emerald-400" />
-                <span>Order Summary — {currentPlanObj.name} Tier</span>
+                <span>Order Summary — {currentPlanObj.name} Tier ({currency})</span>
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                {currentPlanObj.minutes} • {currentPlanObj.overage} • INR Payment via Razorpay
+                {currentPlanObj.minutes} • {currentPlanObj.overage} • Razorpay Secure Checkout
               </p>
             </div>
             <div className="text-right">
               <div className="text-2xl font-black text-emerald-400 font-mono">
-                {currentPlanObj.inrPrice}/mo
+                {currentPriceLabel}/mo
               </div>
             </div>
           </div>
@@ -326,10 +365,10 @@ function BillingContent() {
             </div>
 
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">GSTIN / Tax ID (Optional)</label>
+              <label className="block text-[11px] text-slate-400 mb-1">Tax ID / GSTIN (Optional)</label>
               <input
                 type="text"
-                placeholder="23AAAAA0000A1Z5 (Optional)"
+                placeholder="Optional"
                 className="w-full bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none"
               />
             </div>
@@ -344,7 +383,7 @@ function BillingContent() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
             <div className="flex items-center gap-2 text-[11px] text-slate-400">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>Razorpay Secure Checkout • UPI, Cards &amp; Netbanking (INR)</span>
+              <span>Razorpay Secure Checkout • Supports USD ($) &amp; INR (₹)</span>
             </div>
 
             {isAuthenticated ? (
@@ -362,7 +401,7 @@ function BillingContent() {
                   <>
                     <ExternalLink className="w-4 h-4" />
                     <span>
-                      Proceed to Payment — {currentPlanObj.name} ({currentPlanObj.inrPrice}/mo)
+                      Proceed to Payment — {currentPlanObj.name} ({currentPriceLabel}/mo)
                     </span>
                   </>
                 )}
@@ -373,7 +412,7 @@ function BillingContent() {
                 className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-8 py-3.5 rounded-xl text-xs transition flex items-center justify-center gap-2"
               >
                 <Lock className="w-4 h-4" />
-                <span>Sign Up / Sign In to Pay ({currentPlanObj.inrPrice})</span>
+                <span>Sign Up / Sign In to Pay ({currentPriceLabel})</span>
               </a>
             )}
           </div>
