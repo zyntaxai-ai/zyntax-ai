@@ -1,47 +1,52 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
-// In-memory daily rate limit per normalized phone number (resets every 24h)
-const dailyDemoCalls = new Map<string, string>();
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 
-export async function POST(req: Request) {
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateLimitMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(ip, { count: 1, resetAt: now + 60 * 60 * 1000 });
+    return false;
+  }
+  if (entry.count >= 5) return true;
+  entry.count += 1;
+  return false;
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const {
-      phone,
-      niche = "dental",
-      businessName = "Zyntax AI Demo",
-      consent = false
-    } = body;
-
-    if (!phone) {
-      return NextResponse.json({ error: "Phone number is required." }, { status: 400 });
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (isRateLimited(ip)) {
+      return NextResponse.json(
+        { error: "Demo rate limit reached. Please try again later." },
+        { status: 429 }
+      );
     }
+
+    const body = await req.json();
+    const { to, consent, niche = "dental", language = "hinglish" } = body;
 
     if (!consent) {
       return NextResponse.json(
-        { error: "Explicit caller consent is required before initiating a test call." },
+        { error: "Mandatory consent is required before placing an automated call." },
         { status: 400 }
       );
     }
 
-    const cleanedTo = phone.replace(/[^\d+]/g, "");
-    const toNumber = cleanedTo.startsWith("+") ? cleanedTo : `+1${cleanedTo}`;
-
-    if (toNumber.length < 10 || toNumber.length > 16) {
+    if (!to || !/^\+[1-9]\d{7,14}$/.test(to.trim())) {
       return NextResponse.json(
-        { error: "Please enter a valid international phone number (e.g., +919876543210)." },
+        { error: "Enter a valid phone number with country code (e.g., +919876543210)." },
         { status: 400 }
-      );
-    }
-
-    // Enforce max 1 demo call per phone number per UTC day
-    const today = new Date().toISOString().slice(0, 10);
-    if (dailyDemoCalls.get(toNumber) === today) {
-      return NextResponse.json(
-        {
-          error: "Rate limit reached: Only 1 live demo call per phone number per day is permitted."
-        },
-        { status: 429 }
       );
     }
 
@@ -51,59 +56,72 @@ export async function POST(req: Request) {
 
     if (!accountSid || !authToken || !fromNumber) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Twilio credentials are not configured on the server."
-        },
+        { error: "Twilio credentials are not configured on the server." },
         { status: 500 }
       );
     }
 
-    const origin = new URL(req.url).origin;
-    const webhookUrl = `${origin}/api/telephony/inbound?niche=${encodeURIComponent(
-      niche
-    )}&business=${encodeURIComponent(businessName)}`;
+    const isDental = niche === "dental";
+    const isHinglish = language === "hinglish";
 
-    const params = new URLSearchParams();
-    params.append("To", toNumber);
-    params.append("From", fromNumber);
-    params.append("Url", webhookUrl);
-    params.append("Method", "POST");
+    const introScript = isDental
+      ? isHinglish
+        ? "Namaste! This call is recorded for quality purposes. Main Zyntax AI se bol raha hoon, Smile Care Dental Clinic ke liye. Kya aapko abhi daant mein tez dard ya sujan hai, ya aap routine checkup slot book karna chahte hain?"
+        : "Hello! This call is recorded for quality assurance. I am calling from Zyntax AI for Smile Care Dental Clinic. Are you experiencing severe tooth pain or swelling right now, or would you like to book a routine checkup?"
+      : isHinglish
+      ? "Namaste! This call is recorded for quality purposes. Main Zyntax AI se bol raha hoon, Skyline Properties ke liye. Aapne humari property listing dekhi thi—kya aap 2 ya 3 BHK flat kharidne ke liye dekh rahe hain, aur aapka approximate budget range kya hai?"
+      : "Hello! This call is recorded for quality assurance. I am calling from Zyntax AI for Skyline Properties regarding your property inquiry. Are you looking to buy or rent, and what is your approximate budget range?";
+
+    const followUpScript = isDental
+      ? isHinglish
+        ? "Samajh gaya. Maine aapke liye aaj sham 5 baje ka priority slot reserve kar diya hai aur doctor ko emergency alert bhej diya hai. Clinic location aur confirmation link aapke WhatsApp aur SMS par bhej diya gaya hai. Dhanyavaad!"
+        : "Understood. I have reserved a priority slot for you today at 5 PM and alerted the doctor on duty. Clinic location and confirmation details have been sent to your phone. Thank you!"
+      : isHinglish
+      ? "Bahut badhiya! Maine aapki requirement ko Hot Lead mark kar diya hai. Is budget range ke best options ka PDF brochure aur Google Maps location aapko bhej diya gaya hai, aur Saturday subah 11 baje ki site visit schedule kar di gayi hai. Dhanyavaad!"
+      : "Great! I have tagged your inquiry as a priority Hot Lead. The property PDF brochure and Google Maps location pin have been sent to your phone, and your site visit is scheduled for Saturday at 11 AM. Thank you!";
+
+    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech" timeout="4" speechTimeout="auto">
+    <Say voice="Polly.Aditi">${escapeXml(introScript)}</Say>
+  </Gather>
+  <Say voice="Polly.Aditi">${escapeXml(followUpScript)}</Say>
+</Response>`;
 
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`;
-    const basicAuth = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
+    const params = new URLSearchParams();
+    params.append("To", to.trim());
+    params.append("From", fromNumber);
+    params.append("Twiml", twiml);
 
-    const response = await fetch(twilioUrl, {
+    const twilioRes = await fetch(twilioUrl, {
       method: "POST",
       headers: {
-        Authorization: `Basic ${basicAuth}`,
+        Authorization: "Basic " + Buffer.from(`${accountSid}:${authToken}`).toString("base64"),
         "Content-Type": "application/x-www-form-urlencoded"
       },
       body: params.toString()
     });
 
-    const data = await response.json();
+    const twilioData = await twilioRes.json();
 
-    if (!response.ok) {
+    if (!twilioRes.ok) {
       return NextResponse.json(
-        {
-          success: false,
-          error: data.message || "Twilio call failed.",
-          code: data.code
-        },
-        { status: response.status }
+        { error: twilioData.message || "Twilio failed to initiate the demo call." },
+        { status: 502 }
       );
     }
 
-    dailyDemoCalls.set(toNumber, today);
-
     return NextResponse.json({
       success: true,
-      callSid: data.sid,
-      message: `Calling ${toNumber} now! Answer your phone to hear the AI greeting.`
+      callSid: twilioData.sid,
+      niche,
+      language
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Server error";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Internal server error" },
+      { status: 500 }
+    );
   }
 }
