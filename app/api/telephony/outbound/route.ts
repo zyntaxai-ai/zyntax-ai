@@ -66,19 +66,19 @@ export async function POST(req: NextRequest) {
 
     const introScript = isDental
       ? isHinglish
-        ? "Namaste! This call is recorded for quality purposes. Main Zyntax AI se bol raha hoon, Smile Care Dental Clinic ke liye. Kya aapko abhi daant mein tez dard ya sujan hai, ya aap routine checkup slot book karna chahte hain?"
-        : "Hello! This call is recorded for quality assurance. I am calling from Zyntax AI for Smile Care Dental Clinic. Are you experiencing severe tooth pain or swelling right now, or would you like to book a routine checkup?"
+        ? "Namaste! Main Zyntax AI ka automated AI assistant bol raha hoon, Smile Care Dental Clinic ki taraf se, aur yeh call quality ke liye record ki ja rahi hai. Kya aapko abhi daant mein tez dard ya sujan hai, ya aap routine checkup slot book karna chahte hain?"
+        : "Hello! I am an automated AI assistant calling from Zyntax AI on behalf of Smile Care Dental Clinic, and this call is recorded for quality assurance. Are you experiencing severe tooth pain or swelling right now, or would you like to book a routine checkup?"
       : isHinglish
-      ? "Namaste! This call is recorded for quality purposes. Main Zyntax AI se bol raha hoon, Skyline Properties ke liye. Aapne humari property listing dekhi thi—kya aap 2 ya 3 BHK flat kharidne ke liye dekh rahe hain, aur aapka approximate budget range kya hai?"
-      : "Hello! This call is recorded for quality assurance. I am calling from Zyntax AI for Skyline Properties regarding your property inquiry. Are you looking to buy or rent, and what is your approximate budget range?";
+      ? "Namaste! Main Zyntax AI ka automated AI assistant bol raha hoon, Skyline Properties ki taraf se, aur yeh call quality ke liye record ki ja rahi hai. Aapne humari property listing dekhi thi—kya aap flat kharidne ke liye dekh rahe hain ya rent ke liye, aur aapka approximate budget range kya hai?"
+      : "Hello! I am an automated AI assistant calling from Zyntax AI on behalf of Skyline Properties, and this call is recorded for quality assurance. Regarding your recent property inquiry, are you looking to buy or rent, and what is your approximate budget range?";
 
     const followUpScript = isDental
       ? isHinglish
-        ? "Samajh gaya. Maine aapke liye aaj sham 5 baje ka priority slot reserve kar diya hai aur doctor ko emergency alert bhej diya hai. Clinic location aur confirmation link aapke WhatsApp aur SMS par bhej diya gaya hai. Dhanyavaad!"
-        : "Understood. I have reserved a priority slot for you today at 5 PM and alerted the doctor on duty. Clinic location and confirmation details have been sent to your phone. Thank you!"
+        ? "Samajh gaya. Maine aapki request note kar li hai aur clinic staff ko priority alert bhej diya hai taaki woh aapka slot confirm kar sakein. Clinic location aur details aapke phone par bhej di gayi hain. Dhanyavaad!"
+        : "Understood. I have logged your request and alerted the clinic front-desk staff so they can confirm your priority slot. Clinic location and details have been sent to your phone. Thank you!"
       : isHinglish
-      ? "Bahut badhiya! Maine aapki requirement ko Hot Lead mark kar diya hai. Is budget range ke best options ka PDF brochure aur Google Maps location aapko bhej diya gaya hai, aur Saturday subah 11 baje ki site visit schedule kar di gayi hai. Dhanyavaad!"
-      : "Great! I have tagged your inquiry as a priority Hot Lead. The property PDF brochure and Google Maps location pin have been sent to your phone, and your site visit is scheduled for Saturday at 11 AM. Thank you!";
+      ? "Bahut badhiya! Maine aapki requirement ko priority lead mark kar diya hai. Is budget range ke options ki details aur location pin aapko bhej di gayi hai, aur site visit ke liye humari team aapke calendar slot par connect karegi. Dhanyavaad!"
+      : "Great! I have marked your inquiry as a priority lead. Property details and location pin have been sent to your phone, and our advisor will confirm your preferred site visit slot. Thank you!";
 
     const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
