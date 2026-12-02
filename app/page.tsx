@@ -15,7 +15,10 @@ import {
   Zap,
   AlertTriangle,
   LayoutDashboard,
-  LogOut
+  LogOut,
+  Play,
+  Square,
+  Volume2
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
@@ -27,8 +30,19 @@ export default function HomePage() {
   const [calling, setCalling] = useState(false);
   const [callStatus, setCallStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  const [missedCalls, setMissedCalls] = useState(35);
-  const [clientValue, setClientValue] = useState(15000);
+  // Sample call browser audio preview state
+  const [playingSample, setPlayingSample] = useState<"dental" | "realestate" | null>(null);
+
+  // Separate Dental & Real Estate ROI Calculators with realistic close-rate
+  const [calcNiche, setCalcNiche] = useState<"dental" | "realestate">("dental");
+  const [dentalMissed, setDentalMissed] = useState(30);
+  const [dentalTicket, setDentalTicket] = useState(8000);
+  const [dentalCloseRate, setDentalCloseRate] = useState(50);
+
+  const [realtorLeads, setRealtorLeads] = useState(40);
+  const [realtorCommission, setRealtorCommission] = useState(120000);
+  const [realtorCloseRate, setRealtorCloseRate] = useState(15);
+
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   useEffect(() => {
@@ -68,6 +82,31 @@ export default function HomePage() {
     window.location.href = "/dashboard?pilot=activated";
   };
 
+  const toggleSampleAudio = (type: "dental" | "realestate") => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+
+    if (playingSample === type) {
+      window.speechSynthesis.cancel();
+      setPlayingSample(null);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const script =
+      type === "dental"
+        ? "Caller: Hello, mere daant mein bahut tez dard ho raha hai, kya aaj sham ko doctor milenge? Zyntax AI Assistant: Namaste! Main Smile Care Dental Clinic ka AI assistant bol raha hoon. Severe pain ke liye maine aaj sham 5 baje ka priority slot reserve kiya hai aur front-desk staff ko urgent alert bhej diya hai. Clinic ka Google Maps pin aapke phone par bhej diya gaya hai."
+        : "Caller: Hi, maine 99acres par aapka 3 BHK flat dekha tha, price kya hai? Zyntax AI Assistant: Namaste! Main Skyline Properties ka AI assistant bol raha hoon. Yeh 3 BHK 1.25 Crore se start hota hai. Kya aap khud rehne ke liye dekh rahe hain ya investment ke liye? Maine brochure aur location pin bhej di hai, aur Saturday 11 AM ki site visit note kar li hai.";
+
+    const utterance = new SpeechSynthesisUtterance(script);
+    utterance.lang = "en-IN";
+    utterance.rate = 0.98;
+    utterance.onend = () => setPlayingSample(null);
+    utterance.onerror = () => setPlayingSample(null);
+
+    setPlayingSample(type);
+    window.speechSynthesis.speak(utterance);
+  };
+
   const handleDemoCall = async (e: React.FormEvent) => {
     e.preventDefault();
     setCallStatus(null);
@@ -100,8 +139,8 @@ export default function HomePage() {
           ok: true,
           msg:
             demoNiche === "dental"
-              ? "Dental Emergency & Booking Demo call initiated! Answer your phone in 5–10 seconds."
-              : "Real Estate Buyer Qualification Demo call initiated! Answer your phone in 5–10 seconds."
+              ? "Dental Clinic AI Demo call initiated! Answer your phone in 5–10 seconds."
+              : "Real Estate AI Demo call initiated! Answer your phone in 5–10 seconds."
         });
       }
     } catch {
@@ -111,11 +150,20 @@ export default function HomePage() {
     }
   };
 
-  const recoveredRevenue = Math.round(missedCalls * 0.45 * clientValue);
+  // Calculations with realistic conversion funnel: Answered -> Booked (50%) -> Paid/Closed (User slider %)
+  const dentalBooked = Math.round(dentalMissed * 0.5);
+  const dentalClosed = Math.round(dentalBooked * (dentalCloseRate / 100));
+  const dentalEstRevenue = dentalClosed * dentalTicket;
+
+  const realtorBooked = Math.round(realtorLeads * 0.35);
+  const realtorClosed = Math.max(1, Math.round(realtorBooked * (realtorCloseRate / 100)));
+  const realtorEstRevenue = Math.round(
+    realtorBooked * (realtorCloseRate / 100) * realtorCommission
+  );
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col">
-      {/* Inline Navbar */}
+      {/* Navbar */}
       <header className="sticky top-0 z-40 border-b border-[#1F2937] bg-[#0B0F19]/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between">
           <a href="/" className="flex items-center space-x-2.5">
@@ -129,10 +177,10 @@ export default function HomePage() {
 
           <nav className="hidden md:flex items-center space-x-7 text-xs font-medium text-slate-300">
             <a href="/#demo" className="hover:text-white transition">
-              Live Voice Demo
+              Live Demo &amp; Audio
             </a>
             <a href="/#calculator" className="hover:text-white transition">
-              ROI Calculator
+              ROI Estimator
             </a>
             <a href="/#pricing" className="hover:text-white transition">
               Pricing
@@ -191,16 +239,16 @@ export default function HomePage() {
           <div className="space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Hinglish &amp; English AI Closer • 7-Day Free Pilot</span>
+              <span>Hinglish &amp; English AI Voice Receptionist • 7-Day Free Pilot</span>
             </div>
 
             <h1 className="text-4xl md:text-5xl font-black text-white leading-tight">
-              Not Just a Receptionist—An{" "}
-              <span className="text-emerald-400">AI Closer</span> That Books Chairs &amp; Site Visits.
+              Answer Every Inbound Call &amp; Book{" "}
+              <span className="text-emerald-400">More Clinic Chairs &amp; Site Visits.</span>
             </h1>
 
             <p className="text-sm text-slate-400 leading-relaxed max-w-xl">
-              Stop losing high-value patients and property buyers to missed calls or slow follow-ups. Zyntax AI qualifies leads in natural Hinglish &amp; English, triggers instant WhatsApp/SMS brochures, and locks calendar appointments 24/7.
+              Zyntax AI answers missed and after-hours calls in natural Hinglish &amp; English, qualifies patient urgency or buyer budget, sends instant SMS/location details, and syncs appointments directly to your calendar.
             </p>
 
             {/* Quick Niche Value Pills */}
@@ -211,7 +259,7 @@ export default function HomePage() {
                   <span>For Dental Clinics</span>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  Emergency pain triage, instant slot booking &amp; 6-month recall follow-ups.
+                  Urgent pain routing to staff, calendar slot booking &amp; 6-month recall reminders.
                 </p>
               </div>
 
@@ -221,7 +269,7 @@ export default function HomePage() {
                   <span>For Real Estate Teams</span>
                 </div>
                 <p className="text-[11px] text-slate-400">
-                  10-sec Speed-to-Lead, budget qualification, Hot Lead tags &amp; site visit booking.
+                  Fast inquiry follow-up, budget &amp; timeline checks, and site visit scheduling.
                 </p>
               </div>
             </div>
@@ -242,22 +290,73 @@ export default function HomePage() {
                 href="#pricing"
                 className="px-6 py-3.5 rounded-xl border border-[#1F2937] bg-[#111827] hover:border-slate-600 text-xs font-bold text-white transition"
               >
-                View Plans (INR)
+                View Plans (From ₹8,999/mo)
               </a>
             </div>
+
+            <p className="text-[11px] text-slate-400">
+              <strong className="text-slate-200">Pilot terms:</strong> No card required today. After 7 days, choose a monthly plan to continue—no automatic charge.
+            </p>
           </div>
 
-          {/* Dual Niche Live Outbound Demo Card */}
+          {/* Dual Niche Live Outbound Demo + 60s Audio Sample Card */}
           <div id="demo" className="bg-[#111827] border border-[#1F2937] rounded-2xl p-7 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-base font-bold text-white">Test Live AI Closer on Your Phone</h2>
+                <h2 className="text-base font-bold text-white">Hear Sample Calls or Test on Your Phone</h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Pick a use-case below and hear how Zyntax AI qualifies &amp; books
+                  Listen to a 60-second sample conversation or trigger a live demo call
                 </p>
               </div>
               <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
                 <PhoneCall className="w-5 h-5 text-emerald-400" />
+              </div>
+            </div>
+
+            {/* Instant Browser Sample Call Audio Bar */}
+            <div className="bg-[#0B0F19] border border-[#1F2937] rounded-xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>60-Second Sample Call Preview (No Phone Needed)</span>
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleSampleAudio("dental")}
+                  className="px-3 py-2 rounded-lg bg-[#111827] hover:border-cyan-500/50 border border-[#1F2937] text-[11px] font-bold text-cyan-300 flex items-center justify-center gap-1.5 transition"
+                >
+                  {playingSample === "dental" ? (
+                    <>
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>Stop Dental Sample</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3 h-3 fill-current" />
+                      <span>Play Dental Sample</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleSampleAudio("realestate")}
+                  className="px-3 py-2 rounded-lg bg-[#111827] hover:border-emerald-500/50 border border-[#1F2937] text-[11px] font-bold text-emerald-300 flex items-center justify-center gap-1.5 transition"
+                >
+                  {playingSample === "realestate" ? (
+                    <>
+                      <Square className="w-3 h-3 fill-current" />
+                      <span>Stop Realtor Sample</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3 h-3 fill-current" />
+                      <span>Play Realtor Sample</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
 
@@ -277,7 +376,7 @@ export default function HomePage() {
                   <span>Dental Clinic Demo</span>
                 </div>
                 <div className="text-[10px] text-slate-400 mt-1">
-                  Emergency triage &amp; slot booking
+                  Urgent routing &amp; slot booking
                 </div>
               </button>
 
@@ -352,7 +451,7 @@ export default function HomePage() {
                   className="mt-0.5 accent-emerald-500"
                 />
                 <span>
-                  I consent to receive an automated AI demo call from Zyntax AI. All demo calls include a standard recording disclosure.
+                  I consent to receive an automated AI demo call from Zyntax AI. All calls disclose that you are speaking with an AI assistant and include a recording notice.
                 </span>
               </label>
 
@@ -383,8 +482,8 @@ export default function HomePage() {
                     <PhoneCall className="w-4 h-4" />
                     <span>
                       {demoNiche === "dental"
-                        ? "Hear Dental Emergency & Booking Demo"
-                        : "Hear Real Estate Buyer Qualification Demo"}
+                        ? "Call My Phone — Dental Clinic Demo"
+                        : "Call My Phone — Real Estate Demo"}
                     </span>
                   </>
                 )}
@@ -393,10 +492,13 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Specialized Niche Playbooks */}
+        {/* Pilot Validation & Niche Playbooks */}
         <section className="border-t border-[#1F2937] bg-[#0D1322] py-16">
           <div className="max-w-6xl mx-auto px-5 space-y-10">
             <div className="text-center space-y-2">
+              <div className="inline-block text-[11px] font-bold uppercase tracking-wider text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-3 py-1 rounded-full">
+                Early Pilot Cohort Open • 5 Founding Spots for Clinics &amp; Realtors
+              </div>
               <h2 className="text-2xl md:text-3xl font-black text-white">
                 Built to Solve Your Industry&apos;s Biggest Revenue Leaks
               </h2>
@@ -422,26 +524,26 @@ export default function HomePage() {
                   <li className="flex items-start gap-2.5">
                     <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-white">Emergency Triage &amp; Priority Alert:</strong> Detects severe toothache or swelling and sends instant priority alerts so urgent cases never go to another clinic.
+                      <strong className="text-white">Urgent Case Routing:</strong> Flags severe toothache or swelling and alerts front-desk staff immediately so urgent patients get priority slots. <em className="text-slate-400">(Routes alerts to staff; does not provide medical advice.)</em>
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CalendarCheck className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-white">6-Month Recall &amp; Follow-Up AI:</strong> Automatically reaches out to past patients due for scaling, root canal follow-ups, or checkups to fill empty chairs.
+                      <strong className="text-white">6-Month Recall &amp; Follow-Up AI:</strong> Reaches out to past patients due for scaling, checkups, or post-treatment reviews (Growth &amp; Enterprise).
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <MessageSquare className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-white">Zero No-Show Reminders:</strong> Sends automated Google Maps location pins and 2-hour pre-visit reminders.
+                      <strong className="text-white">Fewer No-Shows with Automatic Reminders:</strong> Sends clinic Google Maps pin and pre-visit SMS reminders after booking.
                     </span>
                   </li>
                 </ul>
 
                 <div className="bg-[#0B0F19] border border-[#1F2937] rounded-xl p-3.5 text-[11px] text-slate-300">
-                  <span className="text-cyan-400 font-bold">ROI Benchmark:</span> Recovering just{" "}
-                  <strong className="text-white">1 Root Canal or Implant case</strong> covers your entire monthly subscription.
+                  <span className="text-cyan-400 font-bold">Realistic ROI:</span> One{" "}
+                  <strong className="text-white">dental implant or full-mouth rehab case</strong> can cover several months of your subscription.
                 </div>
               </div>
 
@@ -461,112 +563,225 @@ export default function HomePage() {
                   <li className="flex items-start gap-2.5">
                     <Zap className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-white">10-Second Speed-to-Lead:</strong> Calls portal inquiries (99acres, MagicBricks, Meta Ads) within seconds while the buyer is still browsing.
+                      <strong className="text-white">Fast Inquiry Follow-Up:</strong> Connects with consented portal and ad inquiries quickly so buyers speak to your assistant before calling competitors (Growth &amp; Enterprise).
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-white">Smart Budget &amp; Timeline Qualification:</strong> Asks Buy/Rent, Budget range, and shifting timeline—tagging serious buyers as <strong className="text-emerald-400">Hot Leads</strong>.
+                      <strong className="text-white">Smart Budget &amp; Timeline Qualification:</strong> Asks Buy/Rent, Budget range, and shifting timeline—tagging serious buyers as <strong className="text-emerald-400">Priority Leads</strong>.
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <CalendarCheck className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong className="text-white">Instant Brochure &amp; Site Visit Scheduler:</strong> Dispatches property PDF brochures + location pin and locks weekend site visits automatically.
+                      <strong className="text-white">Instant Details &amp; Site Visit Scheduler:</strong> Sends property details + location pin and books site visit slots onto your calendar.
                     </span>
                   </li>
                 </ul>
 
                 <div className="bg-[#0B0F19] border border-[#1F2937] rounded-xl p-3.5 text-[11px] text-slate-300">
-                  <span className="text-emerald-400 font-bold">ROI Benchmark:</span> Closing just{" "}
-                  <strong className="text-white">1 property deal</strong> pays for your entire year of Zyntax AI.
+                  <span className="text-emerald-400 font-bold">Realistic ROI:</span> Closing just{" "}
+                  <strong className="text-white">one mid-to-high value property sale</strong> can cover multiple months—or a full year—of Zyntax AI.
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* ROI Calculator */}
+        {/* Separate Dental & Real Estate ROI Estimators with Close-Rate Slider */}
         <section id="calculator" className="border-t border-[#1F2937] bg-[#0B0F19] py-16">
           <div className="max-w-5xl mx-auto px-5 space-y-8">
             <div className="text-center space-y-2">
-              <h2 className="text-2xl font-black text-white">Calculate Your Recovered Revenue</h2>
+              <h2 className="text-2xl font-black text-white">Estimated Monthly Revenue Calculator</h2>
               <p className="text-xs text-slate-400">
-                Estimate monthly pipeline recovered by qualifying and booking missed leads automatically
+                Select your industry and adjust your actual close rate to view a conservative estimate
               </p>
-            </div>
 
-            <div className="grid md:grid-cols-2 gap-8 bg-[#111827] border border-[#1F2937] rounded-2xl p-7 items-center">
-              <div className="space-y-5">
-                <div>
-                  <div className="flex justify-between text-xs mb-2">
-                    <span className="text-slate-400">Missed Calls / Unanswered Leads Per Month</span>
-                    <span className="font-bold text-white">{missedCalls} leads</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={10}
-                    max={200}
-                    value={missedCalls}
-                    onChange={(e) => setMissedCalls(Number(e.target.value))}
-                    className="w-full accent-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-xs mb-2">
-                    <span className="text-slate-400">Average Treatment / Commission Value (₹)</span>
-                    <span className="font-bold text-white">₹{clientValue.toLocaleString("en-IN")}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={2000}
-                    max={100000}
-                    step={1000}
-                    value={clientValue}
-                    onChange={(e) => setClientValue(Number(e.target.value))}
-                    className="w-full accent-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="bg-[#0B0F19] border border-emerald-500/30 rounded-2xl p-6 text-center space-y-2">
-                <div className="text-xs text-slate-400">Estimated Monthly Recovered Revenue</div>
-                <div className="text-3xl font-black text-emerald-400 font-mono">
-                  ₹{recoveredRevenue.toLocaleString("en-IN")}/mo
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Based on a 45% qualified booking rate on recovered inbound &amp; speed-to-lead calls
-                </p>
+              {/* Industry Toggle */}
+              <div className="inline-flex bg-[#111827] border border-[#1F2937] p-1 rounded-xl text-xs font-bold mt-2">
+                <button
+                  type="button"
+                  onClick={() => setCalcNiche("dental")}
+                  className={`px-4 py-2 rounded-lg transition ${
+                    calcNiche === "dental"
+                      ? "bg-cyan-500 text-slate-950"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Dental Clinic Estimator
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCalcNiche("realestate")}
+                  className={`px-4 py-2 rounded-lg transition ${
+                    calcNiche === "realestate"
+                      ? "bg-emerald-500 text-slate-950"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Real Estate Estimator
+                </button>
               </div>
             </div>
+
+            {calcNiche === "dental" ? (
+              <div className="grid md:grid-cols-2 gap-8 bg-[#111827] border border-[#1F2937] rounded-2xl p-7 items-center">
+                <div className="space-y-5">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5">
+                      <span className="text-slate-400">Missed Patient Calls / Month</span>
+                      <span className="font-bold text-white">{dentalMissed} calls</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={150}
+                      value={dentalMissed}
+                      onChange={(e) => setDentalMissed(Number(e.target.value))}
+                      className="w-full accent-cyan-500"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5">
+                      <span className="text-slate-400">Average Treatment Value (₹)</span>
+                      <span className="font-bold text-white">
+                        ₹{dentalTicket.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={2000}
+                      max={50000}
+                      step={1000}
+                      value={dentalTicket}
+                      onChange={(e) => setDentalTicket(Number(e.target.value))}
+                      className="w-full accent-cyan-500"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5">
+                      <span className="text-slate-400">% of Bookings That Show Up &amp; Pay</span>
+                      <span className="font-bold text-cyan-400">{dentalCloseRate}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={30}
+                      max={80}
+                      step={5}
+                      value={dentalCloseRate}
+                      onChange={(e) => setDentalCloseRate(Number(e.target.value))}
+                      className="w-full accent-cyan-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-[#0B0F19] border border-cyan-500/30 rounded-2xl p-6 text-center space-y-2">
+                  <div className="text-[11px] uppercase tracking-wider font-bold text-cyan-400">
+                    Estimated Projection (Not Guaranteed)
+                  </div>
+                  <div className="text-3xl font-black text-white font-mono">
+                    ₹{dentalEstRevenue.toLocaleString("en-IN")}/mo
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {dentalMissed} missed calls $\rightarrow$ ~{dentalBooked} appointments booked $\rightarrow$ ~{dentalClosed} paying patients at {dentalCloseRate}% show/close rate.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid md:grid-cols-2 gap-8 bg-[#111827] border border-[#1F2937] rounded-2xl p-7 items-center">
+                <div className="space-y-5">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5">
+                      <span className="text-slate-400">Unanswered Buyer Inquiries / Month</span>
+                      <span className="font-bold text-white">{realtorLeads} leads</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={200}
+                      value={realtorLeads}
+                      onChange={(e) => setRealtorLeads(Number(e.target.value))}
+                      className="w-full accent-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5">
+                      <span className="text-slate-400">Average Commission Per Closed Deal (₹)</span>
+                      <span className="font-bold text-white">
+                        ₹{realtorCommission.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={25000}
+                      max={500000}
+                      step={5000}
+                      value={realtorCommission}
+                      onChange={(e) => setRealtorCommission(Number(e.target.value))}
+                      className="w-full accent-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-xs mb-1.5">
+                      <span className="text-slate-400">% of Site Visits That Actually Close</span>
+                      <span className="font-bold text-emerald-400">{realtorCloseRate}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={5}
+                      max={40}
+                      step={5}
+                      value={realtorCloseRate}
+                      onChange={(e) => setRealtorCloseRate(Number(e.target.value))}
+                      className="w-full accent-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-[#0B0F19] border border-emerald-500/30 rounded-2xl p-6 text-center space-y-2">
+                  <div className="text-[11px] uppercase tracking-wider font-bold text-emerald-400">
+                    Estimated Projection (Not Guaranteed)
+                  </div>
+                  <div className="text-3xl font-black text-white font-mono">
+                    ₹{realtorEstRevenue.toLocaleString("en-IN")}/mo
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    {realtorLeads} inquiries $\rightarrow$ ~{realtorBooked} site visits booked $\rightarrow$ ~{realtorClosed} closed deal(s) at {realtorCloseRate}% close rate.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Pricing Section */}
+        {/* Pricing Section — 4 Clear Plans Matching Hero Promises & Healthy Margins */}
         <section id="pricing" className="border-t border-[#1F2937] bg-[#0D1322] py-20">
-          <div className="max-w-6xl mx-auto px-5 space-y-10">
+          <div className="max-w-7xl mx-auto px-5 space-y-10">
             <div className="text-center space-y-2">
               <h2 className="text-2xl md:text-3xl font-black text-white">
                 Start With a 7-Day Free Pilot
               </h2>
               <p className="text-xs text-slate-400">
-                Test Zyntax AI free for 7 days, then continue on a transparent monthly INR plan.
+                No credit card required to start. After day 7, pick the plan that matches your monthly call volume—no automatic charges.
               </p>
             </div>
 
-            {/* 7-Day Free Pilot Highlight Banner */}
+            {/* 7-Day Free Pilot Banner */}
             <div className="bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
-                  Limited Pilot Onboarding
+                  7-Day Free Pilot • No Card Required
                 </div>
                 <h3 className="text-lg font-black text-white">
-                  7-Day Free Pilot — ₹0 Due Today
+                  Test Zyntax AI Live on Your Clinic or Brokerage Number
                 </h3>
                 <p className="text-xs text-slate-300">
-                  Includes Hinglish &amp; English AI voice triage, lead qualification tags, and call-recording compliance setup.
+                  Includes Hinglish &amp; English AI voice answering, calendar slot booking, and live call &amp; booking dashboard. After 7 days, upgrade only if you see value.
                 </p>
               </div>
               <button
@@ -574,14 +789,27 @@ export default function HomePage() {
                 onClick={handleClaimPilot}
                 className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-6 py-3.5 rounded-xl text-xs transition inline-flex items-center justify-center gap-2 shrink-0"
               >
-                <span>Claim Pilot Spot (7 Days Free)</span>
+                <span>Start 7-Day Free Pilot</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Paid Plans */}
-            <div className="grid md:grid-cols-3 gap-6">
+            {/* 4 Plans Grid */}
+            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
               {[
+                {
+                  id: "solo",
+                  name: "Solo Chair / Agent",
+                  price: "₹8,999",
+                  minutes: "120 AI voice minutes / mo",
+                  overage: "₹32 / extra minute",
+                  features: [
+                    "After-hours & overflow call answering",
+                    "Calendar appointment & visit booking",
+                    "SMS confirmation & location pin",
+                    "Live call and booking dashboard"
+                  ]
+                },
                 {
                   id: "starter",
                   name: "Starter",
@@ -590,9 +818,9 @@ export default function HomePage() {
                   overage: "₹29 / extra minute",
                   features: [
                     "24/7 Hinglish & English AI Receptionist",
-                    "Dental Triage or Real Estate Qualification",
-                    "Automated SMS & Location Follow-up",
-                    "Real-time Closer Telemetry Dashboard"
+                    "Calendar sync + automated reminders",
+                    "Dental urgent routing or buyer check",
+                    "Live call and booking dashboard"
                   ]
                 },
                 {
@@ -600,26 +828,26 @@ export default function HomePage() {
                   name: "Growth",
                   price: "₹24,900",
                   popular: true,
-                  minutes: "1,000 AI voice minutes / mo",
-                  overage: "₹23 / extra minute",
+                  minutes: "850 AI voice minutes / mo",
+                  overage: "₹25 / extra minute",
                   features: [
-                    "Unlimited Concurrent Inbound & Outbound Calls",
-                    "6-Month Recall & 10-Sec Speed-to-Lead",
-                    "Calendar & CRM Webhook Sync",
-                    "Instant Human Takeover Toggle"
+                    "Everything in Starter + higher volume",
+                    "6-Month Patient Recall reminders",
+                    "Fast outbound inquiry follow-up",
+                    "Instant Human Takeover toggle"
                   ]
                 },
                 {
                   id: "enterprise",
                   name: "Enterprise",
                   price: "₹49,900",
-                  minutes: "3,000 AI voice minutes / mo",
-                  overage: "₹18 / extra minute",
+                  minutes: "2,000 AI voice minutes / mo",
+                  overage: "₹22 / extra minute",
                   features: [
-                    "Dedicated Twilio SIP Trunking",
-                    "Multi-Branch Clinic / Brokerage Routing",
-                    "Custom Voice & Brochure Automation",
-                    "Priority Engineer Onboarding"
+                    "Multi-chair clinic or brokerage team",
+                    "Dedicated SIP trunking & custom scripts",
+                    "CRM webhook & multi-location routing",
+                    "Priority onboarding support"
                   ]
                 }
               ].map((tier) => (
@@ -636,7 +864,7 @@ export default function HomePage() {
                       <span className="font-bold text-base text-white">{tier.name}</span>
                       {tier.popular && (
                         <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950">
-                          Most Popular
+                          Popular
                         </span>
                       )}
                     </div>
@@ -647,14 +875,15 @@ export default function HomePage() {
                         <span className="text-xs font-normal text-slate-400">/mo</span>
                       </div>
                       <div className="text-[11px] font-mono text-cyan-400 mt-1">
-                        {tier.minutes} • {tier.overage}
+                        {tier.minutes}
                       </div>
+                      <div className="text-[11px] text-slate-400">{tier.overage}</div>
                     </div>
 
                     <ul className="space-y-2.5 pt-2">
                       {tier.features.map((feat) => (
-                        <li key={feat} className="flex items-center gap-2 text-xs text-slate-300">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <li key={feat} className="flex items-start gap-2 text-xs text-slate-300">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -675,15 +904,20 @@ export default function HomePage() {
               ))}
             </div>
 
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-400 pt-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>All payments processed securely in INR via Razorpay after account verification.</span>
+            <div className="flex flex-col items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 pt-2">
+              <div className="flex items-center gap-2 text-xs text-slate-300">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>All payments processed securely in INR via Razorpay after account verification.</span>
+              </div>
+              <p>
+                Outbound calls are placed only to consented inquiries in accordance with applicable telecom and data-privacy norms.
+              </p>
             </div>
           </div>
         </section>
       </main>
 
-      {/* Inline Footer */}
+      {/* Footer */}
       <footer className="border-t border-[#1F2937] bg-[#0B0F19] py-10">
         <div className="max-w-7xl mx-auto px-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex items-center space-x-2">
@@ -693,7 +927,7 @@ export default function HomePage() {
               className="w-6 h-6 rounded object-cover border border-cyan-500/40"
             />
             <span className="font-bold text-white">Zyntax AI</span>
-            <span>• Automated Voice Triage &amp; Lead Closer</span>
+            <span>• Automated Voice Receptionist &amp; Booking Assistant</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-5">
