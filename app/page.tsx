@@ -1,4 +1,3 @@
-"tsx"
 "import React, { useState } from 'react';
 import Link from 'next/link';
 import { Phone, Calendar, ShieldCheck, DollarSign, ArrowRight, CheckCircle, Zap, Globe, Sparkles } from 'lucide-react';
