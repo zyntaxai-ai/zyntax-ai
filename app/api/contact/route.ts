@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify({
             from: "Zyntax AI Lead Bot <onboarding@resend.dev>",
             to: ["zyntaxai@gmail.com"],
+            reply_to: email,
             subject: `🚀 New Zyntax AI Lead: ${niche || "Website Inquiry"}`,
             text: `
 -----------------------------------------
