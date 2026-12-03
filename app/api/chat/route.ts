@@ -31,14 +31,48 @@ export async function POST(req: NextRequest) {
       if (reply) return NextResponse.json({ reply });
     }
 
-    // 2. Try Google Gemini models in order
+    // 2. Dynamically fetch available Gemini models for this API key
     if (geminiKey) {
-      const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
-      let lastError = "";
+      const encodedKey = encodeURIComponent(geminiKey);
+      let candidateModels: string[] = [
+        "models/gemini-2.5-flash",
+        "models/gemini-2.5-flash-lite",
+        "models/gemini-2.0-flash"
+      ];
 
-      for (const model of models) {
+      try {
+        const listRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodedKey}`
+        );
+        const listData = await listRes.json();
+        if (Array.isArray(listData?.models)) {
+          const validFlashModels = listData.models
+            .filter(
+              (m: { name?: string; supportedGenerationMethods?: string[] }) =>
+                m.name &&
+                m.name.includes("gemini") &&
+                Array.isArray(m.supportedGenerationMethods) &&
+                m.supportedGenerationMethods.includes("generateContent")
+            )
+            .map((m: { name: string }) => m.name);
+
+          if (validFlashModels.length > 0) {
+            // Prefer flash models first
+            const flashFirst = [
+              ...validFlashModels.filter((n: string) => n.includes("flash")),
+              ...validFlashModels.filter((n: string) => !n.includes("flash"))
+            ];
+            candidateModels = flashFirst.slice(0, 4);
+          }
+        }
+      } catch {
+        // Use default candidateModels if list call fails
+      }
+
+      let lastError = "";
+      for (const modelName of candidateModels) {
         const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/${modelName}:generateContent?key=${encodedKey}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -62,9 +96,8 @@ export async function POST(req: NextRequest) {
         lastError = data?.error?.message || `HTTP ${res.status}`;
       }
 
-      // Show exact Gemini API reason if all models failed
       return NextResponse.json({
-        reply: `Gemini API check needed (${lastError}). Meanwhile, email zyntaxai@gmail.com or start your 7-Day Free Pilot!`
+        reply: `Gemini API error (${lastError}). Please verify your key in Google AI Studio or email zyntaxai@gmail.com.`
       });
     }
 
