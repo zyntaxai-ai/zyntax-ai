@@ -4,7 +4,7 @@ export async function POST(req: NextRequest) {
   try {
     const { name, email, message, phone, niche } = await req.json();
 
-    // Validate basic fields
+    // Validate required fields
     if (!name || !email || !message) {
       return NextResponse.json(
         { error: "Please fill in all required fields (Name, Email, Message)." },
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Print to server console so you can instantly view leads in Vercel Logs
+    // Log lead data to Vercel console/logs
     console.log("=== NEW ZYNTAX AI LEAD / CONTACT ===");
     console.log(`Name: ${name}`);
     console.log(`Email: ${email}`);
@@ -21,8 +21,7 @@ export async function POST(req: NextRequest) {
     console.log(`Message: ${message}`);
     console.log("=====================================");
 
-    // Optional: If Resend is configured with a custom verified domain later, it will send. 
-    // Otherwise, it safely logs and succeeds without throwing spam/domain errors.
+    // Dispatch formatted email via Resend API
     const resendKey = process.env.RESEND_API_KEY;
     if (resendKey) {
       try {
@@ -35,12 +34,24 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify({
             from: "Zyntax AI Lead Bot <onboarding@resend.dev>",
             to: ["zyntaxai@gmail.com"],
-            subject: `New Lead: ${name} (${niche || "Website Inquiry"})`,
-            text: `You have received a new inquiry from Zyntax AI website:\n\nName: ${name}\nEmail: ${email}\nPhone: ${phone || "N/A"}\nNiche: ${niche || "General"}\nMessage: ${message}`
+            subject: `🚀 New Zyntax AI Lead: ${niche || "Website Inquiry"}`,
+            text: `
+-----------------------------------------
+NEW INQUIRY RECEIVED FROM ZYNTAX AI
+-----------------------------------------
+• Name: ${name}
+• Email: ${email}
+• Phone: ${phone || "Not provided"}
+• Industry Niche: ${niche || "General"}
+
+Message / Details:
+${message}
+-----------------------------------------
+`
           })
         });
       } catch {
-        // Suppress email dispatch error so user experience remains uninterrupted
+        // Suppress delivery error to keep user experience uninterrupted
       }
     }
 
