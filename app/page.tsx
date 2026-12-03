@@ -20,9 +20,7 @@ import {
   Square,
   Volume2,
   MoreVertical,
-  ChevronDown,
-  Lock,
-  Mail
+  Lock
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import FloatingAiChat from "@/components/FloatingAiChat";
@@ -35,9 +33,8 @@ export default function HomePage() {
   const [calling, setCalling] = useState(false);
   const [callStatus, setCallStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  // Version switcher (Beta 2.0 vs vAdvance) & Three-dot menu
-  const [versionMenuOpen, setVersionMenuOpen] = useState(false);
-  const [threeDotOpen, setThreeDotOpen] = useState(false);
+  // Unified Zyntax AI menu (Models: Beta 2.0 / vAdvance + Navigation links)
+  const [brandMenuOpen, setBrandMenuOpen] = useState(false);
   const [selectedEngine, setSelectedEngine] = useState<"beta2" | "vadvance">("beta2");
   const [hasAdvanceAccess, setHasAdvanceAccess] = useState(false);
 
@@ -81,7 +78,7 @@ export default function HomePage() {
   }, []);
 
   const handleSelectVersion = (ver: "beta2" | "vadvance") => {
-    setVersionMenuOpen(false);
+    setBrandMenuOpen(false);
     if (ver === "beta2") {
       setSelectedEngine("beta2");
       return;
@@ -196,17 +193,14 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col">
-      {/* Top Navbar with Zyntax AI Version Dropdown + Three-Dot Navigation Menu */}
+      {/* Top Navbar: Clicking Zyntax AI opens unified Three-Dot Menu + Models (Beta 2.0 & vAdvance) */}
       <header className="sticky top-0 z-40 border-b border-[#1F2937] bg-[#0B0F19]/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between">
-          {/* Left: Zyntax AI Brand + Version Dropdown (Beta 2.0 / vAdvance) */}
+          {/* Left: Zyntax AI Brand + Three-Dot Dropdown (Models + Navigation) */}
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
-                setVersionMenuOpen(!versionMenuOpen);
-                setThreeDotOpen(false);
-              }}
+              onClick={() => setBrandMenuOpen(!brandMenuOpen)}
               className="flex items-center space-x-2.5 hover:bg-[#111827] px-2.5 py-1.5 rounded-xl border border-transparent hover:border-[#1F2937] transition"
             >
               <img
@@ -214,25 +208,28 @@ export default function HomePage() {
                 alt="Zyntax AI"
                 className="w-8 h-8 rounded-lg object-cover border border-cyan-500/40"
               />
-              <div className="text-left">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-base tracking-tight text-white">
-                    Zyntax AI
-                  </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                    {selectedEngine === "vadvance" ? "vAdvance" : "Beta 2.0"}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-extrabold text-base tracking-tight text-white">
+                  Zyntax AI
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                  {selectedEngine === "vadvance" ? "vAdvance" : "Beta 2.0"}
+                </span>
+                <MoreVertical className="w-4 h-4 text-slate-400" />
               </div>
             </button>
 
-            {versionMenuOpen && (
-              <div className="absolute left-0 mt-2 w-72 bg-[#111827] border border-[#1F2937] rounded-2xl shadow-2xl p-2 space-y-1.5 z-50">
+            {brandMenuOpen && (
+              <div className="absolute left-0 mt-2 w-72 bg-[#111827] border border-[#1F2937] rounded-2xl shadow-2xl p-2.5 space-y-2 z-50">
+                {/* Models Section (Kept intact) */}
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2 pt-1">
+                  AI Engine Models
+                </div>
+
                 <button
                   type="button"
                   onClick={() => handleSelectVersion("beta2")}
-                  className={`w-full text-left p-3 rounded-xl transition ${
+                  className={`w-full text-left p-2.5 rounded-xl transition ${
                     selectedEngine === "beta2"
                       ? "bg-emerald-500/10 border border-emerald-500/30"
                       : "hover:bg-[#0B0F19]"
@@ -250,7 +247,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => handleSelectVersion("vadvance")}
-                  className={`w-full text-left p-3 rounded-xl transition ${
+                  className={`w-full text-left p-2.5 rounded-xl transition ${
                     selectedEngine === "vadvance"
                       ? "bg-cyan-500/10 border border-cyan-500/30"
                       : "hover:bg-[#0B0F19]"
@@ -269,11 +266,55 @@ export default function HomePage() {
                     6-Month Patient Recall, Outbound Speed-to-Lead &amp; Priority Triage
                   </p>
                 </button>
+
+                <div className="border-t border-[#1F2937] my-1" />
+
+                {/* Three-Dot Navigation Items */}
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2">
+                  Quick Navigation
+                </div>
+                <div className="space-y-0.5 text-xs font-semibold">
+                  <a
+                    href="/#demo"
+                    onClick={() => setBrandMenuOpen(false)}
+                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
+                  >
+                    Live Demo &amp; Audio
+                  </a>
+                  <a
+                    href="/#calculator"
+                    onClick={() => setBrandMenuOpen(false)}
+                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
+                  >
+                    ROI Estimator ($)
+                  </a>
+                  <a
+                    href="/#pricing"
+                    onClick={() => setBrandMenuOpen(false)}
+                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
+                  >
+                    Pricing (USD / INR)
+                  </a>
+                  <a
+                    href="/about"
+                    onClick={() => setBrandMenuOpen(false)}
+                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
+                  >
+                    About
+                  </a>
+                  <a
+                    href="/contact"
+                    onClick={() => setBrandMenuOpen(false)}
+                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
+                  >
+                    Contact
+                  </a>
+                </div>
               </div>
             )}
           </div>
 
-          {/* Right: Auth Buttons + Three-Dot Menu (⋮) */}
+          {/* Right: Auth / Dashboard Buttons */}
           <div className="flex items-center space-x-2.5">
             {isLoggedIn ? (
               <>
@@ -310,62 +351,6 @@ export default function HomePage() {
                 </a>
               </>
             )}
-
-            {/* Three-Dot Menu (Live Demo & Audio, ROI Estimator, Pricing, About, Contact) */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setThreeDotOpen(!threeDotOpen);
-                  setVersionMenuOpen(false);
-                }}
-                aria-label="Navigation Menu"
-                className="p-2 rounded-xl bg-[#111827] border border-[#1F2937] hover:border-slate-600 text-slate-200 transition"
-              >
-                <MoreVertical className="w-4 h-4" />
-              </button>
-
-              {threeDotOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-[#111827] border border-[#1F2937] rounded-2xl shadow-2xl py-2 z-50 text-xs font-semibold">
-                  <a
-                    href="/#demo"
-                    onClick={() => setThreeDotOpen(false)}
-                    className="block px-4 py-2.5 text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    Live Demo &amp; Audio
-                  </a>
-                  <a
-                    href="/#calculator"
-                    onClick={() => setThreeDotOpen(false)}
-                    className="block px-4 py-2.5 text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    ROI Estimator ($)
-                  </a>
-                  <a
-                    href="/#pricing"
-                    onClick={() => setThreeDotOpen(false)}
-                    className="block px-4 py-2.5 text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    Pricing (USD / INR)
-                  </a>
-                  <div className="my-1 border-t border-[#1F2937]" />
-                  <a
-                    href="/about"
-                    onClick={() => setThreeDotOpen(false)}
-                    className="block px-4 py-2.5 text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    About
-                  </a>
-                  <a
-                    href="/contact"
-                    onClick={() => setThreeDotOpen(false)}
-                    className="block px-4 py-2.5 text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    Contact (zyntaxai@gmail.com)
-                  </a>
-                </div>
-              )}
-            </div>
           </div>
         </div>
       </header>
@@ -821,7 +806,7 @@ export default function HomePage() {
                     ${dentalEstRevenue.toLocaleString("en-US")}/mo
                   </div>
                   <p className="text-xs text-slate-400">
-                    {dentalMissed} missed calls $\rightarrow$ ~{dentalBooked} appointments booked $\rightarrow$ ~{dentalClosed} paying patients at {dentalCloseRate}% show/close rate.
+                    {dentalMissed} missed calls &rarr; ~{dentalBooked} appointments booked &rarr; ~{dentalClosed} paying patients at {dentalCloseRate}% show/close rate.
                   </p>
                 </div>
               </div>
@@ -886,7 +871,7 @@ export default function HomePage() {
                     ${realtorEstRevenue.toLocaleString("en-US")}/mo
                   </div>
                   <p className="text-xs text-slate-400">
-                    {realtorLeads} inquiries $\rightarrow$ ~{realtorBooked} site visits booked $\rightarrow$ ~{realtorClosed} closed deal(s) at {realtorCloseRate}% close rate.
+                    {realtorLeads} inquiries &rarr; ~{realtorBooked} site visits booked &rarr; ~{realtorClosed} closed deal(s) at {realtorCloseRate}% close rate.
                   </p>
                 </div>
               </div>
@@ -894,7 +879,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Pricing Section — Dollar ($) Primary + Dual Currency Support */}
+        {/* Pricing Section */}
         <section id="pricing" className="border-t border-[#1F2937] bg-[#0D1322] py-20">
           <div className="max-w-7xl mx-auto px-5 space-y-10">
             <div className="text-center space-y-2">
@@ -1058,7 +1043,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* Complete Footer with All Links + Official Email */}
+      {/* Clean Footer: Email removed from bottom-left; users click Contact to reach out */}
       <footer className="border-t border-[#1F2937] bg-[#0B0F19] py-12">
         <div className="max-w-7xl mx-auto px-5 grid sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs text-slate-400">
           <div className="space-y-2.5">
@@ -1073,13 +1058,6 @@ export default function HomePage() {
             <p className="leading-relaxed">
               Automated AI Voice Receptionist &amp; Booking Assistant for Dental Clinics and Real Estate Teams.
             </p>
-            <a
-              href="mailto:zyntaxai@gmail.com"
-              className="inline-flex items-center gap-1.5 text-emerald-400 font-bold hover:underline pt-1"
-            >
-              <Mail className="w-3.5 h-3.5" />
-              <span>zyntaxai@gmail.com</span>
-            </a>
           </div>
 
           <div className="space-y-2">
@@ -1112,8 +1090,8 @@ export default function HomePage() {
                 </a>
               </li>
               <li>
-                <a href="/contact" className="hover:text-white transition">
-                  Contact Support
+                <a href="/contact" className="hover:text-emerald-400 font-semibold transition">
+                  Contact
                 </a>
               </li>
               <li>
