@@ -4,7 +4,15 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { PhoneCall, CalendarCheck, IndianRupee, LogOut, RefreshCw } from "lucide-react";
+import {
+  PhoneCall,
+  CalendarCheck,
+  IndianRupee,
+  LogOut,
+  RefreshCw,
+  PieChart,
+  Eye,
+} from "lucide-react";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -79,6 +87,41 @@ export default function CloserConsoleDashboard() {
     });
   };
 
+  const simulateSampleGraph = () => {
+    setStats({
+      totalCallsHandled: 68,
+      confirmedChairs: 42,
+      depositsCollected: 21000,
+      pendingFollowups: 14,
+    });
+  };
+
+  // Circle / Donut Graph Calculations (Pure SVG - Zero external dependencies)
+  const radius = 70;
+  const circumference = 2 * Math.PI * radius;
+
+  const callsVal = stats.totalCallsHandled;
+  const chairsVal = stats.confirmedChairs;
+  const followupsVal = stats.pendingFollowups;
+  const depositUnits = Math.round(stats.depositsCollected / 500); // Scaled for ring proportion
+
+  const totalUnits = callsVal + chairsVal + depositUnits + followupsVal;
+
+  const callsPct = totalUnits > 0 ? callsVal / totalUnits : 0;
+  const chairsPct = totalUnits > 0 ? chairsVal / totalUnits : 0;
+  const depositsPct = totalUnits > 0 ? depositUnits / totalUnits : 0;
+  const followupsPct = totalUnits > 0 ? followupsVal / totalUnits : 0;
+
+  const callsLen = callsPct * circumference;
+  const chairsLen = chairsPct * circumference;
+  const depositsLen = depositsPct * circumference;
+  const followupsLen = followupsPct * circumference;
+
+  const conversionRate =
+    stats.totalCallsHandled > 0
+      ? Math.round((stats.confirmedChairs / stats.totalCallsHandled) * 100)
+      : 0;
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#070b10] text-slate-300 flex items-center justify-center text-sm">
@@ -124,7 +167,7 @@ export default function CloserConsoleDashboard() {
         </div>
       </header>
 
-      {/* Main Closer Console (All Values at 0) */}
+      {/* Main Closer Console */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
@@ -134,21 +177,31 @@ export default function CloserConsoleDashboard() {
             </p>
           </div>
 
-          <button
-            onClick={resetConsoleToZero}
-            className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#0d141c] border border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 self-start"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Reset Metrics (0)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={simulateSampleGraph}
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-400 transition"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Preview Graph</span>
+            </button>
+
+            <button
+              onClick={resetConsoleToZero}
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#0d141c] border border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 transition"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Reset Metrics (0)</span>
+            </button>
+          </div>
         </div>
 
-        {/* 4 Zeroed Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+        {/* 4 Metric Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
           <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Calls Handled</span>
-              <PhoneCall className="w-4 h-4 text-emerald-400" />
+              <PhoneCall className="w-4 h-4 text-cyan-400" />
             </div>
             <div className="text-3xl font-extrabold text-white">{stats.totalCallsHandled}</div>
           </div>
@@ -164,25 +217,228 @@ export default function CloserConsoleDashboard() {
           <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Deposits Collected</span>
-              <IndianRupee className="w-4 h-4 text-emerald-400" />
+              <IndianRupee className="w-4 h-4 text-amber-400" />
             </div>
             <div className="text-3xl font-extrabold text-emerald-400">
-              ₹{stats.depositsCollected}
+              ₹{stats.depositsCollected.toLocaleString("en-IN")}
             </div>
           </div>
 
           <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Pending Follow-Ups</span>
-              <RefreshCw className="w-4 h-4 text-emerald-400" />
+              <RefreshCw className="w-4 h-4 text-violet-400" />
             </div>
             <div className="text-3xl font-extrabold text-white">{stats.pendingFollowups}</div>
           </div>
         </div>
 
+        {/* Interactive Circle / Donut Analytics Graph Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+          {/* Left: Colourful Circle Ring Graph */}
+          <div className="lg:col-span-7 bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-white flex items-center space-x-2">
+                  <PieChart className="w-4 h-4 text-emerald-400" />
+                  <span>Revenue &amp; Call Conversion Ring</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Visual breakdown of handled calls, booked chairs, deposits &amp; follow-ups
+                </p>
+              </div>
+              <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
+                Live Telemetry
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-around gap-8 my-auto py-2">
+              {/* SVG Donut Chart */}
+              <div className="relative w-48 h-48 flex items-center justify-center shrink-0">
+                <svg className="w-48 h-48 -rotate-90" viewBox="0 0 180 180">
+                  {/* Base Background Circle */}
+                  <circle
+                    cx="90"
+                    cy="90"
+                    r={radius}
+                    fill="transparent"
+                    stroke="#1e293b"
+                    strokeWidth="16"
+                  />
+
+                  {totalUnits > 0 && (
+                    <>
+                      {/* Segment 1: Calls Handled (Cyan) */}
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r={radius}
+                        fill="transparent"
+                        stroke="#22d3ee"
+                        strokeWidth="16"
+                        strokeDasharray={`${callsLen} ${circumference}`}
+                        strokeDashoffset={0}
+                        strokeLinecap="round"
+                        className="transition-all duration-700"
+                      />
+
+                      {/* Segment 2: Confirmed Chairs (Emerald) */}
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r={radius}
+                        fill="transparent"
+                        stroke="#10b981"
+                        strokeWidth="16"
+                        strokeDasharray={`${chairsLen} ${circumference}`}
+                        strokeDashoffset={-callsLen}
+                        strokeLinecap="round"
+                        className="transition-all duration-700"
+                      />
+
+                      {/* Segment 3: Deposits Collected (Amber) */}
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r={radius}
+                        fill="transparent"
+                        stroke="#f59e0b"
+                        strokeWidth="16"
+                        strokeDasharray={`${depositsLen} ${circumference}`}
+                        strokeDashoffset={-(callsLen + chairsLen)}
+                        strokeLinecap="round"
+                        className="transition-all duration-700"
+                      />
+
+                      {/* Segment 4: Pending Follow-ups (Violet) */}
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r={radius}
+                        fill="transparent"
+                        stroke="#a855f7"
+                        strokeWidth="16"
+                        strokeDasharray={`${followupsLen} ${circumference}`}
+                        strokeDashoffset={-(callsLen + chairsLen + depositsLen)}
+                        strokeLinecap="round"
+                        className="transition-all duration-700"
+                      />
+                    </>
+                  )}
+                </svg>
+
+                {/* Center Label Inside Circle */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-2xl font-extrabold text-white">{conversionRate}%</span>
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                    Chair Rate
+                  </span>
+                </div>
+              </div>
+
+              {/* Colourful Legend Markers */}
+              <div className="w-full sm:w-auto space-y-3.5 text-xs">
+                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <span className="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] shrink-0" />
+                  <span className="text-slate-300 font-medium min-w-[115px]">Calls Handled</span>
+                  <span className="font-bold text-white">{stats.totalCallsHandled}</span>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <span className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981] shrink-0" />
+                  <span className="text-slate-300 font-medium min-w-[115px]">Confirmed Chairs</span>
+                  <span className="font-bold text-emerald-400">{stats.confirmedChairs}</span>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <span className="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b] shrink-0" />
+                  <span className="text-slate-300 font-medium min-w-[115px]">Deposits Money</span>
+                  <span className="font-bold text-amber-400">
+                    ₹{stats.depositsCollected.toLocaleString("en-IN")}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <span className="w-3 h-3 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7] shrink-0" />
+                  <span className="text-slate-300 font-medium min-w-[115px]">Pending Follow-Ups</span>
+                  <span className="font-bold text-purple-400">{stats.pendingFollowups}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Outcome Progress Bars */}
+          <div className="lg:col-span-5 bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <h3 className="text-base font-bold text-white mb-1">Revenue Recovery Target</h3>
+              <p className="text-xs text-slate-400 mb-6">
+                Monthly deposit &amp; chair booking milestone tracker
+              </p>
+
+              <div className="space-y-5">
+                <div>
+                  <div className="flex justify-between text-xs font-semibold mb-1.5">
+                    <span className="text-slate-300">Deposit Goal (₹50,000)</span>
+                    <span className="text-amber-400">
+                      ₹{stats.depositsCollected.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 bg-[#080d13] rounded-full overflow-hidden border border-slate-800">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-700"
+                      style={{
+                        width: `${Math.min(100, (stats.depositsCollected / 50000) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs font-semibold mb-1.5">
+                    <span className="text-slate-300">Monthly Chair Quota (150)</span>
+                    <span className="text-emerald-400">{stats.confirmedChairs} / 150</span>
+                  </div>
+                  <div className="w-full h-2.5 bg-[#080d13] rounded-full overflow-hidden border border-slate-800">
+                    <div
+                      className="h-full bg-gradient-to-r from-cyan-400 to-emerald-500 transition-all duration-700"
+                      style={{
+                        width: `${Math.min(100, (stats.confirmedChairs / 150) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs font-semibold mb-1.5">
+                    <span className="text-slate-300">Inbound Call Resolution</span>
+                    <span className="text-cyan-400">{stats.totalCallsHandled} Calls</span>
+                  </div>
+                  <div className="w-full h-2.5 bg-[#080d13] rounded-full overflow-hidden border border-slate-800">
+                    <div
+                      className="h-full bg-cyan-400 transition-all duration-700"
+                      style={{
+                        width: `${Math.min(100, (stats.totalCallsHandled / 100) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
+              <span>Default State: 0</span>
+              <span className="text-emerald-400 font-semibold">Auto-syncs on live call</span>
+            </div>
+          </div>
+        </div>
+
         {/* Empty State Activity Log */}
         <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-10 text-center">
-          <p className="text-sm font-semibold text-white mb-1">No Active Calls Yet (0)</p>
+          <p className="text-sm font-semibold text-white mb-1">
+            {stats.totalCallsHandled === 0
+              ? "No Active Calls Yet (0)"
+              : `${stats.totalCallsHandled} Calls Processed in Preview Mode`}
+          </p>
           <p className="text-xs text-slate-400">
             Connect your clinic Twilio number or trigger a test call from the home page to see live
             closer logs here.
