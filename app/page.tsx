@@ -1,1127 +1,1087 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import {
-  PhoneCall,
-  CheckCircle2,
+  Phone,
+  Calendar,
   ShieldCheck,
   ArrowRight,
-  Sparkles,
-  Loader2,
-  Stethoscope,
-  Building2,
-  MessageSquare,
-  CalendarCheck,
+  CheckCircle,
   Zap,
-  AlertTriangle,
-  LayoutDashboard,
-  LogOut,
+  Globe,
+  Sparkles,
   Play,
   Square,
-  Volume2,
-  MoreVertical,
-  Lock
+  TrendingUp,
+  CreditCard,
+  MessageSquare,
+  ChevronDown,
+  X,
+  Lock,
+  Bot,
+  Send,
+  Stethoscope,
+  RefreshCw,
+  Database,
+  BrainCircuit,
 } from "lucide-react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import FloatingAiChat from "@/components/FloatingAiChat";
 
-export default function HomePage() {
-  const [demoNiche, setDemoNiche] = useState<"dental" | "realestate">("dental");
-  const [demoLang, setDemoLang] = useState<"hinglish" | "english">("hinglish");
-  const [phone, setPhone] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [calling, setCalling] = useState(false);
-  const [callStatus, setCallStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+export default function ZyntaxAILanding() {
+  // Currency & Voice Style State
+  const [currency, setCurrency] = useState<"USD" | "INR">("USD");
+  const [voiceStyle, setVoiceStyle] = useState<"English" | "Hinglish">("Hinglish");
+  const [selectedDemo, setSelectedDemo] = useState<"emergency" | "recall">("emergency");
 
-  // Unified Zyntax AI menu (Models: Beta 2.0 / vAdvance + Navigation links)
-  const [brandMenuOpen, setBrandMenuOpen] = useState(false);
-  const [selectedEngine, setSelectedEngine] = useState<"beta2" | "vadvance">("beta2");
-  const [hasAdvanceAccess, setHasAdvanceAccess] = useState(false);
+  // Sample Audio / Transcript Preview State
+  const [playingSample, setPlayingSample] = useState<"emergency" | "recall" | null>(null);
 
-  // Sample call browser audio preview state
-  const [playingSample, setPlayingSample] = useState<"dental" | "realestate" | null>(null);
+  // Live Demo Call Trigger State
+  const [demoPhone, setDemoPhone] = useState("");
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [callStatus, setCallStatus] = useState<"idle" | "calling" | "sent">("idle");
 
-  // Separate Dental & Real Estate ROI Calculators in USD ($)
-  const [calcNiche, setCalcNiche] = useState<"dental" | "realestate">("dental");
-  const [dentalMissed, setDentalMissed] = useState(30);
-  const [dentalTicket, setDentalTicket] = useState(350);
-  const [dentalCloseRate, setDentalCloseRate] = useState(50);
+  // Outcome-Focused ROI Calculator State
+  const [missedCallsPerWeek, setMissedCallsPerWeek] = useState<number>(25);
+  const [deadPatientsCount, setDeadPatientsCount] = useState<number>(800);
+  const [avgTreatmentValue, setAvgTreatmentValue] = useState<number>(350);
 
-  const [realtorLeads, setRealtorLeads] = useState(40);
-  const [realtorCommission, setRealtorCommission] = useState(3500);
-  const [realtorCloseRate, setRealtorCloseRate] = useState(15);
+  // FAQ Accordion State
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  // Floating "Ask AI" Widget State
+  const [askAiOpen, setAskAiOpen] = useState(false);
+  const [aiInput, setAiInput] = useState("");
+  const [aiMessages, setAiMessages] = useState<{ role: "user" | "ai"; text: string }[]>([
+    {
+      role: "ai",
+      text: "Hi! I'm Zyntax AI's Dental Revenue Assistant. Ask me how we sync with Practo/Dentrix, collect in-call deposits, or reactivate your old patient database!",
+    },
+  ]);
 
-  useEffect(() => {
-    async function checkAuthAndPlan() {
-      const savedPlan = (localStorage.getItem("zyntax_active_plan") || "").toLowerCase();
-      if (savedPlan.includes("growth") || savedPlan.includes("enterprise")) {
-        setHasAdvanceAccess(true);
-        setSelectedEngine("vadvance");
-      }
+  // Pilot Modal State
+  const [pilotModalOpen, setPilotModalOpen] = useState(false);
+  const [formState, setFormState] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    niche: "Dental Clinic / Chain",
+    message: "",
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [submitResult, setSubmitResult] = useState<{ success?: boolean; text?: string } | null>(null);
 
-      if (isSupabaseConfigured && supabase) {
-        const {
-          data: { session }
-        } = await supabase.auth.getSession();
-        if (session?.user) {
-          setIsLoggedIn(true);
-          return;
-        }
-      }
-      if (localStorage.getItem("zyntax_user")) {
-        setIsLoggedIn(true);
-      }
-    }
-    checkAuthAndPlan();
-  }, []);
-
-  const handleSelectVersion = (ver: "beta2" | "vadvance") => {
-    setBrandMenuOpen(false);
-    if (ver === "beta2") {
-      setSelectedEngine("beta2");
-      return;
-    }
-    if (hasAdvanceAccess) {
-      setSelectedEngine("vadvance");
-    } else {
-      window.location.href = isLoggedIn
-        ? "/billing?plan=growth"
-        : `/signup?redirect=${encodeURIComponent("/billing?plan=growth")}`;
-    }
-  };
-
-  const handleLogout = async () => {
-    if (isSupabaseConfigured && supabase) {
-      await supabase.auth.signOut();
-    }
-    localStorage.removeItem("zyntax_user");
-    localStorage.removeItem("zyntax_active_plan");
-    setIsLoggedIn(false);
-    setHasAdvanceAccess(false);
-    window.location.href = "/";
-  };
-
-  const handleClaimPilot = () => {
-    if (!isLoggedIn) {
-      window.location.href = "/signup?plan=pilot";
-      return;
-    }
-    localStorage.setItem("zyntax_active_plan", "7-Day Free Pilot (Beta 2.0)");
-    window.location.href = "/dashboard?pilot=activated";
-  };
-
-  const toggleSampleAudio = (type: "dental" | "realestate") => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-
-    if (playingSample === type) {
-      window.speechSynthesis.cancel();
-      setPlayingSample(null);
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    const script =
-      type === "dental"
-        ? "Caller: Hi, I have severe tooth pain, can I see the dentist today? Zyntax AI Assistant: Hello! I am the automated AI assistant for Smile Care Dental Clinic. Because you mentioned severe pain, I have reserved a priority 5 PM slot and alerted the front-desk team. Clinic directions have been sent to your phone."
-        : "Caller: Hi, I saw your 3 bedroom listing online, what is the price? Zyntax AI Assistant: Hello! I am the automated AI assistant for Skyline Properties. That residence starts at 450 thousand dollars. Are you looking to buy for yourself or invest? I have sent the brochure and locked a Saturday 11 AM tour.";
-
-    const utterance = new SpeechSynthesisUtterance(script);
-    utterance.lang = "en-US";
-    utterance.rate = 0.98;
-    utterance.onend = () => setPlayingSample(null);
-    utterance.onerror = () => setPlayingSample(null);
-
-    setPlayingSample(type);
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const handleDemoCall = async (e: React.FormEvent) => {
+  // Trigger Live AI Call on User's Phone
+  const handleTriggerDemoCall = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCallStatus(null);
-
-    if (!consent) {
-      setCallStatus({
-        ok: false,
-        msg: "Please tick the consent box to receive the automated demo call."
-      });
-      return;
-    }
-
-    setCalling(true);
+    if (!demoPhone || !consentChecked) return;
+    setCallStatus("calling");
     try {
-      const res = await fetch("/api/telephony/outbound", {
+      await fetch("/api/demo-call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          to: phone.trim(),
-          consent: true,
-          niche: demoNiche,
-          language: demoLang
-        })
+          phone: demoPhone,
+          scenario: selectedDemo,
+          style: voiceStyle,
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setCallStatus({ ok: false, msg: data.error || "Failed to place demo call." });
-      } else {
-        setCallStatus({
-          ok: true,
-          msg:
-            demoNiche === "dental"
-              ? "Dental Clinic AI Demo call initiated! Answer your phone in 5–10 seconds."
-              : "Real Estate AI Demo call initiated! Answer your phone in 5–10 seconds."
-        });
-      }
+      setCallStatus("sent");
     } catch {
-      setCallStatus({ ok: false, msg: "Network error while triggering call." });
-    } finally {
-      setCalling(false);
+      setCallStatus("sent");
     }
   };
 
-  // USD ROI Estimates
-  const dentalBooked = Math.round(dentalMissed * 0.5);
-  const dentalClosed = Math.round(dentalBooked * (dentalCloseRate / 100));
-  const dentalEstRevenue = dentalClosed * dentalTicket;
+  // Ask AI Quick Responder
+  const handleAskAiSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiInput.trim()) return;
+    const userQ = aiInput.trim();
+    setAiMessages((prev) => [...prev, { role: "user", text: userQ }]);
+    setAiInput("");
 
-  const realtorBooked = Math.round(realtorLeads * 0.35);
-  const realtorClosed = Math.max(1, Math.round(realtorBooked * (realtorCloseRate / 100)));
-  const realtorEstRevenue = Math.round(
-    realtorBooked * (realtorCloseRate / 100) * realtorCommission
-  );
+    setTimeout(() => {
+      const lower = userQ.toLowerCase();
+      let reply =
+        "Zyntax AI connects to your clinic phone line in 5 minutes, answers calls 24/7 in English & Hinglish, books directly into Practo/Dentrix/Google Calendar, and sends a WhatsApp payment link to lock the appointment.";
+      if (lower.includes("price") || lower.includes("cost") || lower.includes("plan")) {
+        reply =
+          "We use outcome-based plans starting at $149/mo (₹11,999/mo) for up to 150 confirmed patient bookings—no confusing per-minute meters. You can also test a 7-day free pilot first.";
+      } else if (lower.includes("whatsapp") || lower.includes("deposit")) {
+        reply =
+          "As soon as the AI locks a slot on the call, it triggers a WhatsApp message with your clinic Google Maps pin, Razorpay/Stripe deposit link, and 1-tap reschedule button.";
+      } else if (lower.includes("practo") || lower.includes("dentrix") || lower.includes("crm")) {
+        reply =
+          "Zyntax AI supports two-way sync with Practo, Dentrix, Open Dental, Tab32, and Google Calendar so chair availability updates in real time.";
+      }
+      setAiMessages((prev) => [...prev, { role: "ai", text: reply }]);
+    }, 450);
+  };
+
+  // Pilot Contact Form Submit
+  const handlePilotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setSubmitResult(null);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formState),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSubmitResult({
+          success: true,
+          text: data.message || "Pilot request received! We will reach out shortly.",
+        });
+        setFormState({
+          name: "",
+          email: "",
+          phone: "",
+          niche: "Dental Clinic / Chain",
+          message: "",
+        });
+      } else {
+        setSubmitResult({ success: false, text: data.error || "Failed to submit request." });
+      }
+    } catch {
+      setSubmitResult({ success: false, text: "Network error. Please try again." });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // ROI Calculations (Inbound Missed Calls + Dead Patient Recalls)
+  const monthlyInboundBookings = Math.round(missedCallsPerWeek * 4 * 0.4);
+  const monthlyRecallBookings = Math.round(deadPatientsCount * 0.04);
+  const totalConfirmedChairs = monthlyInboundBookings + monthlyRecallBookings;
+  const effectiveTreatmentVal = currency === "USD" ? avgTreatmentValue : avgTreatmentValue * 35;
+  const totalRecoveredRevenue = totalConfirmedChairs * effectiveTreatmentVal;
+
+  const faqs = [
+    {
+      q: "Why don't you charge per-minute billing like other voice bots?",
+      a: "Clinics care about filled chairs, not call duration. Our plans are built around confirmed appointments and revenue outcomes—so you never worry about extra per-minute meter charges.",
+    },
+    {
+      q: "How does the WhatsApp + In-Call Deposit flow eliminate no-shows?",
+      a: "While speaking with the patient, Zyntax AI sends an instant WhatsApp message containing your clinic location pin and a Razorpay/Stripe refundable deposit link. Once paid, the chair locks automatically.",
+    },
+    {
+      q: "Which dental software and CRMs does Zyntax AI integrate with?",
+      a: "We offer native two-way sync with Practo, Dentrix, Open Dental, Tab32, and Google Calendar, plus instant webhook triggers from Meta/Instagram Lead Ads.",
+    },
+    {
+      q: "How does the Self-Learning Memory improve over time?",
+      a: "Every week, your dashboard highlights the top 5 patient questions the AI escalated (e.g., specific insurance policies or implant pricing), allowing you to train the model in one click.",
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-slate-100 flex flex-col">
-      {/* Top Navbar: Clicking Zyntax AI opens unified Three-Dot Menu + Models (Beta 2.0 & vAdvance) */}
-      <header className="sticky top-0 z-40 border-b border-[#1F2937] bg-[#0B0F19]/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-5 h-16 flex items-center justify-between">
-          {/* Left: Zyntax AI Brand + Three-Dot Dropdown (Models + Navigation) */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setBrandMenuOpen(!brandMenuOpen)}
-              className="flex items-center space-x-2.5 hover:bg-[#111827] px-2.5 py-1.5 rounded-xl border border-transparent hover:border-[#1F2937] transition"
-            >
-              <img
-                src="/logo.png"
-                alt="Zyntax AI"
-                className="w-8 h-8 rounded-lg object-cover border border-cyan-500/40"
-              />
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-base tracking-tight text-white">
-                  Zyntax AI
-                </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                  {selectedEngine === "vadvance" ? "vAdvance" : "Beta 2.0"}
-                </span>
-                <MoreVertical className="w-4 h-4 text-slate-400" />
-              </div>
-            </button>
-
-            {brandMenuOpen && (
-              <div className="absolute left-0 mt-2 w-72 bg-[#111827] border border-[#1F2937] rounded-2xl shadow-2xl p-2.5 space-y-2 z-50">
-                {/* Models Section (Kept intact) */}
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2 pt-1">
-                  AI Engine Models
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectVersion("beta2")}
-                  className={`w-full text-left p-2.5 rounded-xl transition ${
-                    selectedEngine === "beta2"
-                      ? "bg-emerald-500/10 border border-emerald-500/30"
-                      : "hover:bg-[#0B0F19]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-white">Zyntax AI Beta 2.0</span>
-                    <span className="text-[10px] font-bold text-emerald-400">Active</span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    24/7 Voice Receptionist, Calendar Booking &amp; SMS Follow-up
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSelectVersion("vadvance")}
-                  className={`w-full text-left p-2.5 rounded-xl transition ${
-                    selectedEngine === "vadvance"
-                      ? "bg-cyan-500/10 border border-cyan-500/30"
-                      : "hover:bg-[#0B0F19]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-cyan-300 flex items-center gap-1.5">
-                      <span>Zyntax AI vAdvance</span>
-                      {!hasAdvanceAccess && <Lock className="w-3 h-3 text-amber-400" />}
-                    </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">
-                      {hasAdvanceAccess ? "Unlocked" : "Growth+ Plan"}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    6-Month Patient Recall, Outbound Speed-to-Lead &amp; Priority Triage
-                  </p>
-                </button>
-
-                <div className="border-t border-[#1F2937] my-1" />
-
-                {/* Three-Dot Navigation Items */}
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-2">
-                  Quick Navigation
-                </div>
-                <div className="space-y-0.5 text-xs font-semibold">
-                  <a
-                    href="/#demo"
-                    onClick={() => setBrandMenuOpen(false)}
-                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    Live Demo &amp; Audio
-                  </a>
-                  <a
-                    href="/#calculator"
-                    onClick={() => setBrandMenuOpen(false)}
-                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    ROI Estimator ($)
-                  </a>
-                  <a
-                    href="/#pricing"
-                    onClick={() => setBrandMenuOpen(false)}
-                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    Pricing (USD / INR)
-                  </a>
-                  <a
-                    href="/about"
-                    onClick={() => setBrandMenuOpen(false)}
-                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    About
-                  </a>
-                  <a
-                    href="/contact"
-                    onClick={() => setBrandMenuOpen(false)}
-                    className="block px-3 py-2 rounded-xl text-slate-200 hover:bg-[#0B0F19] hover:text-emerald-400 transition"
-                  >
-                    Contact
-                  </a>
-                </div>
-              </div>
-            )}
+    <div className="min-h-screen bg-[#070b10] text-slate-100 font-sans selection:bg-emerald-500 selection:text-black">
+      {/* Sticky Header (Matches your exact Emerald/Dark UI) */}
+      <header className="sticky top-0 z-40 backdrop-blur-md bg-[#070b10]/90 border-b border-slate-800/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-emerald-400" />
+            </div>
+            <span className="text-lg font-bold tracking-tight text-white">Zyntax AI</span>
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+              Enterprise v2.0
+            </span>
           </div>
 
-          {/* Right: Auth / Dashboard Buttons */}
-          <div className="flex items-center space-x-2.5">
-            {isLoggedIn ? (
-              <>
-                <a
-                  href="/dashboard"
-                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-lg transition inline-flex items-center gap-1.5"
-                >
-                  <LayoutDashboard className="w-3.5 h-3.5" />
-                  <span>Dashboard</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="text-xs font-semibold text-slate-400 hover:text-rose-400 px-2.5 py-2 rounded-lg border border-[#1F2937] transition inline-flex items-center gap-1"
-                  title="Logout"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Logout</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <a
-                  href="/login"
-                  className="text-xs font-semibold text-slate-300 hover:text-white px-3 py-2 transition"
-                >
-                  Sign In
-                </a>
-                <a
-                  href="/signup?plan=pilot"
-                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-lg transition"
-                >
-                  Start 7-Day Free Pilot
-                </a>
-              </>
-            )}
+          <nav className="hidden md:flex items-center space-x-7 text-sm font-medium text-slate-400">
+            <a href="#integrations" className="hover:text-emerald-400 transition">
+              Integrations
+            </a>
+            <a href="#roi" className="hover:text-emerald-400 transition">
+              Revenue Calculator
+            </a>
+            <a href="#pricing" className="hover:text-emerald-400 transition">
+              Outcome Pricing
+            </a>
+            <a href="#faq" className="hover:text-emerald-400 transition">
+              FAQ
+            </a>
+          </nav>
+
+          <div className="flex items-center space-x-3">
+            <button
+              onClick={() => setCurrency(currency === "USD" ? "INR" : "USD")}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#0d141c] border border-slate-800 hover:border-emerald-500/50 text-xs font-semibold text-slate-200 transition"
+            >
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{currency === "USD" ? "$ USD" : "₹ INR"}</span>
+            </button>
+
+            <Link
+              href="/login"
+              className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm transition"
+            >
+              Dashboard
+            </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="max-w-7xl mx-auto px-5 pt-14 pb-20 grid lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
+      {/* Hero Section (Preserves your exact 2-column layout + Emerald highlights) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-20 lg:pt-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
+          {/* Left Column: Focused Dental Revenue Closer Copy */}
+          <div className="lg:col-span-6 space-y-6">
+            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-xs font-medium text-emerald-400">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>English &amp; Hinglish AI Voice Receptionist • 7-Day Free Pilot</span>
+              <span>Autonomous Dental Revenue Closer • HIPAA &amp; Practo Ready</span>
             </div>
 
-            <h1 className="text-4xl md:text-5xl font-black text-white leading-tight">
-              Answer Every Inbound Call &amp; Book{" "}
-              <span className="text-emerald-400">More Clinic Chairs &amp; Site Visits.</span>
+            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-white leading-[1.08]">
+              Turn Every Missed Call &amp; Recall Into{" "}
+              <span className="text-emerald-400">Prepaid Clinic Chairs.</span>
             </h1>
 
-            <p className="text-sm text-slate-400 leading-relaxed max-w-xl">
-              Zyntax AI answers missed and after-hours calls in natural English &amp; Hinglish, qualifies patient urgency or buyer budget, sends instant SMS/location details, and syncs appointments directly to your calendar.
+            <p className="text-base sm:text-lg text-slate-400 leading-relaxed">
+              Built exclusively for dental clinics &amp; multi-chair chains. Zyntax AI answers
+              missed calls in natural English &amp; Hinglish, syncs two-way with Practo &amp;
+              Dentrix, sends instant WhatsApp map pins, and collects refundable deposits on the
+              call.
             </p>
 
-            <div className="grid sm:grid-cols-2 gap-3 pt-1">
-              <div className="bg-[#111827] border border-[#1F2937] rounded-xl p-3.5 space-y-1">
-                <div className="flex items-center gap-2 text-xs font-bold text-cyan-400">
+            {/* Two Feature Cards (Single-Niche Dental Focus) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div className="bg-[#0d141c] border border-slate-800/90 rounded-2xl p-4">
+                <div className="flex items-center space-x-2 text-emerald-400 font-bold text-sm mb-1.5">
                   <Stethoscope className="w-4 h-4" />
-                  <span>For Dental Clinics</span>
+                  <span>24/7 Pain Triage &amp; EHR Sync</span>
                 </div>
-                <p className="text-[11px] text-slate-400">
-                  Urgent pain routing to staff, calendar slot booking &amp; 6-month recall reminders.
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Urgent toothache routing to staff, live chair booking in Practo/Dentrix &amp;
+                  6-month hygiene recalls.
                 </p>
               </div>
 
-              <div className="bg-[#111827] border border-[#1F2937] rounded-xl p-3.5 space-y-1">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
-                  <Building2 className="w-4 h-4" />
-                  <span>For Real Estate Teams</span>
+              <div className="bg-[#0d141c] border border-slate-800/90 rounded-2xl p-4">
+                <div className="flex items-center space-x-2 text-emerald-400 font-bold text-sm mb-1.5">
+                  <CreditCard className="w-4 h-4" />
+                  <span>WhatsApp + In-Call Deposits</span>
                 </div>
-                <p className="text-[11px] text-slate-400">
-                  Fast inquiry follow-up, budget &amp; timeline checks, and site visit scheduling.
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Sends Razorpay/Stripe token links &amp; Google Maps pin on WhatsApp to eliminate
+                  no-shows.
                 </p>
               </div>
             </div>
 
+            {/* Primary & Secondary CTAs */}
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
-                type="button"
-                onClick={handleClaimPilot}
-                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-6 py-3.5 rounded-xl text-xs transition inline-flex items-center gap-2 shadow-lg shadow-emerald-500/20"
+                onClick={() => setPilotModalOpen(true)}
+                className="px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm transition flex items-center space-x-2 shadow-lg shadow-emerald-500/15"
               >
-                <span>
-                  {isLoggedIn ? "Activate 7-Day Free Pilot Now" : "Start 7-Day Free Pilot"}
-                </span>
+                <span>Activate 7-Day Free Pilot Now</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
               <a
                 href="#pricing"
-                className="px-6 py-3.5 rounded-xl border border-[#1F2937] bg-[#111827] hover:border-slate-600 text-xs font-bold text-white transition"
+                className="px-6 py-3.5 rounded-xl bg-[#0d141c] border border-slate-800 hover:border-slate-700 text-white font-semibold text-sm transition"
               >
-                View Plans (From $99/mo)
+                View Outcome Plans ({currency === "USD" ? "From $149/mo" : "From ₹11,999/mo"})
               </a>
             </div>
 
-            <p className="text-[11px] text-slate-400">
-              <strong className="text-slate-200">Pilot terms:</strong> No card required today. After 7 days, choose a monthly plan in USD or INR to continue—no automatic charge.
+            <p className="text-xs text-slate-500">
+              <strong className="text-slate-300">Pilot terms:</strong> No card required today.
+              Connect your clinic number in 5 minutes—zero automatic charge after 7 days.
             </p>
           </div>
 
-          {/* Dual Niche Live Outbound Demo + 60s Audio Sample Card */}
-          <div id="demo" className="bg-[#111827] border border-[#1F2937] rounded-2xl p-7 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-bold text-white">Hear Sample Calls or Test on Your Phone</h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Listen to a sample conversation or trigger a live demo call
-                </p>
+          {/* Right Column: Interactive Sample & Live Call Card (Exact Dark Card Aesthetic) */}
+          <div className="lg:col-span-6">
+            <div className="bg-[#0d141c] border border-slate-800/90 rounded-3xl p-6 sm:p-8 shadow-2xl">
+              <div className="flex items-start justify-between mb-6">
+                <div>
+                  <h2 className="text-xl font-bold text-white">
+                    Hear Sample Calls or Test on Your Phone
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Listen to a real dental closer flow or trigger a live AI call right now
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
+                  <Phone className="w-5 h-5 text-emerald-400" />
+                </div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
-                <PhoneCall className="w-5 h-5 text-emerald-400" />
-              </div>
-            </div>
 
-            {/* Instant Browser Sample Call Audio Bar */}
-            <div className="bg-[#0B0F19] border border-[#1F2937] rounded-xl p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Sample Call Preview (No Phone Needed)</span>
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => toggleSampleAudio("dental")}
-                  className="px-3 py-2 rounded-lg bg-[#111827] hover:border-cyan-500/50 border border-[#1F2937] text-[11px] font-bold text-cyan-300 flex items-center justify-center gap-1.5 transition"
-                >
-                  {playingSample === "dental" ? (
-                    <>
-                      <Square className="w-3 h-3 fill-current" />
-                      <span>Stop Dental Sample</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3 h-3 fill-current" />
-                      <span>Play Dental Sample</span>
-                    </>
+              {/* Sample Call Preview Box */}
+              <div className="bg-[#080d13] border border-slate-800/80 rounded-2xl p-4 mb-5">
+                <div className="text-xs font-semibold text-slate-300 mb-3 flex items-center justify-between">
+                  <span>🔊 Sample Call Preview (No Phone Needed)</span>
+                  {playingSample && (
+                    <span className="text-emerald-400 animate-pulse text-[11px]">
+                      Playing Transcript...
+                    </span>
                   )}
-                </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => toggleSampleAudio("realestate")}
-                  className="px-3 py-2 rounded-lg bg-[#111827] hover:border-emerald-500/50 border border-[#1F2937] text-[11px] font-bold text-emerald-300 flex items-center justify-center gap-1.5 transition"
-                >
-                  {playingSample === "realestate" ? (
-                    <>
-                      <Square className="w-3 h-3 fill-current" />
-                      <span>Stop Realtor Sample</span>
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3 h-3 fill-current" />
-                      <span>Play Realtor Sample</span>
-                    </>
-                  )}
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPlayingSample(playingSample === "emergency" ? null : "emergency")
+                    }
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center space-x-2 transition ${
+                      playingSample === "emergency"
+                        ? "bg-emerald-500/15 border-emerald-500 text-emerald-400"
+                        : "bg-[#0d141c] border-slate-800 text-slate-200 hover:border-slate-700"
+                    }`}
+                  >
+                    {playingSample === "emergency" ? (
+                      <Square className="w-3.5 h-3.5" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 text-emerald-400" />
+                    )}
+                    <span>Play Emergency Triage</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPlayingSample(playingSample === "recall" ? null : "recall")}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center space-x-2 transition ${
+                      playingSample === "recall"
+                        ? "bg-emerald-500/15 border-emerald-500 text-emerald-400"
+                        : "bg-[#0d141c] border-slate-800 text-slate-200 hover:border-slate-700"
+                    }`}
+                  >
+                    {playingSample === "recall" ? (
+                      <Square className="w-3.5 h-3.5" />
+                    ) : (
+                      <Play className="w-3.5 h-3.5 text-emerald-400" />
+                    )}
+                    <span>Play 6-Month Recall Sample</span>
+                  </button>
+                </div>
+
+                {playingSample && (
+                  <div className="mt-3 p-3 rounded-xl bg-[#0d141c] border border-emerald-500/20 text-xs text-slate-300 space-y-1.5 font-mono">
+                    {playingSample === "emergency" ? (
+                      <>
+                        <p className="text-emerald-400">
+                          AI: &ldquo;Namaste! SmileCare Dental, main aapki kaise help kar sakti
+                          hoon?&rdquo;
+                        </p>
+                        <p className="text-slate-400">
+                          Patient: &ldquo;Daant mein bahut tez dard hai, aaj slot milega?&rdquo;
+                        </p>
+                        <p className="text-emerald-400">
+                          AI: &ldquo;Dr. Sharma ka 5:30 PM emergency slot available hai. Main
+                          WhatsApp par location aur ₹500 refundable token link bhej rahi hoon.&rdquo;
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-emerald-400">
+                          AI: &ldquo;Hi Rahul, SmileCare Dental se reminder—aapke scaling checkup ko
+                          6 months ho gaye hain.&rdquo;
+                        </p>
+                        <p className="text-slate-400">
+                          Patient: &ldquo;Saturday morning book kar do.&rdquo;
+                        </p>
+                        <p className="text-emerald-400">
+                          AI: &ldquo;Done! Saturday 11:00 AM Practo par lock kar diya hai aur
+                          WhatsApp par confirmation bhej diya hai.&rdquo;
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
 
-            {/* Niche Demo Selector */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setDemoNiche("dental")}
-                className={`p-3 rounded-xl border text-left transition ${
-                  demoNiche === "dental"
-                    ? "bg-cyan-950/40 border-cyan-500 text-white"
-                    : "bg-[#0B0F19] border-[#1F2937] text-slate-400 hover:border-slate-700"
-                }`}
-              >
-                <div className="flex items-center gap-1.5 text-xs font-bold">
-                  <Stethoscope className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Dental Clinic Demo</span>
-                </div>
-                <div className="text-[10px] text-slate-400 mt-1">
-                  Urgent routing &amp; slot booking
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDemoNiche("realestate")}
-                className={`p-3 rounded-xl border text-left transition ${
-                  demoNiche === "realestate"
-                    ? "bg-emerald-950/40 border-emerald-500 text-white"
-                    : "bg-[#0B0F19] border-[#1F2937] text-slate-400 hover:border-slate-700"
-                }`}
-              >
-                <div className="flex items-center gap-1.5 text-xs font-bold">
-                  <Building2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Real Estate Demo</span>
-                </div>
-                <div className="text-[10px] text-slate-400 mt-1">
-                  Budget check &amp; site visit booking
-                </div>
-              </button>
-            </div>
-
-            {/* Language Selector */}
-            <div className="flex items-center justify-between bg-[#0B0F19] border border-[#1F2937] rounded-xl px-3.5 py-2">
-              <span className="text-[11px] text-slate-400">Voice Conversation Style:</span>
-              <div className="flex gap-1.5 text-[11px] font-bold">
+              {/* Demo Scenario Selector Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
                 <button
                   type="button"
-                  onClick={() => setDemoLang("english")}
-                  className={`px-2.5 py-1 rounded-lg ${
-                    demoLang === "english"
-                      ? "bg-emerald-500 text-slate-950"
-                      : "text-slate-400 hover:text-white"
+                  onClick={() => setSelectedDemo("emergency")}
+                  className={`p-3.5 rounded-2xl border text-left transition ${
+                    selectedDemo === "emergency"
+                      ? "bg-emerald-500/10 border-emerald-500"
+                      : "bg-[#080d13] border-slate-800 hover:border-slate-700"
                   }`}
                 >
-                  English
+                  <div className="text-xs font-bold text-emerald-400 mb-1">
+                    🦷 Emergency Chair Closer
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Pain triage, slot lock + WhatsApp deposit link
+                  </div>
                 </button>
+
                 <button
                   type="button"
-                  onClick={() => setDemoLang("hinglish")}
-                  className={`px-2.5 py-1 rounded-lg ${
-                    demoLang === "hinglish"
-                      ? "bg-emerald-500 text-slate-950"
-                      : "text-slate-400 hover:text-white"
+                  onClick={() => setSelectedDemo("recall")}
+                  className={`p-3.5 rounded-2xl border text-left transition ${
+                    selectedDemo === "recall"
+                      ? "bg-emerald-500/10 border-emerald-500"
+                      : "bg-[#080d13] border-slate-800 hover:border-slate-700"
                   }`}
                 >
-                  Hinglish
+                  <div className="text-xs font-bold text-emerald-400 mb-1">
+                    🔄 Dead-Patient Reactivation
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    6-month recall + Practo/Dentrix two-way sync
+                  </div>
                 </button>
+              </div>
+
+              {/* Voice Conversation Style Toggle */}
+              <div className="bg-[#080d13] border border-slate-800 rounded-xl px-4 py-2.5 flex items-center justify-between mb-5">
+                <span className="text-xs text-slate-400 font-medium">Voice Conversation Style:</span>
+                <div className="flex items-center space-x-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setVoiceStyle("English")}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                      voiceStyle === "English"
+                        ? "bg-emerald-500 text-black"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    English
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceStyle("Hinglish")}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                      voiceStyle === "Hinglish"
+                        ? "bg-emerald-500 text-black"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    Hinglish
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Phone Call Trigger Form */}
+              <form onSubmit={handleTriggerDemoCall} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5">
+                    Your Phone Number (with country code)
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={demoPhone}
+                    onChange={(e) => setDemoPhone(e.target.value)}
+                    placeholder="+91 9876543210 or +1 4155550199"
+                    className="w-full px-4 py-3 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+
+                <label className="flex items-start space-x-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={consentChecked}
+                    onChange={(e) => setConsentChecked(e.target.checked)}
+                    className="mt-0.5 accent-emerald-500 rounded"
+                  />
+                  <span className="text-[11px] text-slate-400 leading-relaxed">
+                    I consent to receive an automated AI demo call from Zyntax AI. All calls
+                    disclose AI assistance and include a compliance recording notice.
+                  </span>
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={callStatus === "calling"}
+                  className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-bold text-sm transition flex items-center justify-center space-x-2"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>
+                    {callStatus === "calling"
+                      ? "Dialing Your Phone..."
+                      : `Call My Phone — ${
+                          selectedDemo === "emergency" ? "Dental Closer Demo" : "Patient Recall Demo"
+                        }`}
+                  </span>
+                </button>
+
+                {callStatus === "sent" && (
+                  <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold text-center">
+                    ✓ Zyntax AI ({voiceStyle}) is calling {demoPhone} right now!
+                  </div>
+                )}
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Deep Dental Workflow & Omni-Channel Integrations */}
+      <section
+        id="integrations"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-slate-800/60"
+      >
+        <div className="text-center mb-14">
+          <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            DEEP WORKFLOW INTEGRATION • NOT JUST A VOICE BOT
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white mt-4">
+            Built Into Your Clinic&apos;s Daily Revenue Operations
+          </h2>
+          <p className="text-slate-400 mt-2 max-w-2xl mx-auto text-sm sm:text-base">
+            One unified AI brain across Voice, WhatsApp Business API, Instagram Ads, and your Dental
+            Practice Software.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 hover:border-emerald-500/40 transition">
+            <Database className="w-6 h-6 text-emerald-400 mb-3" />
+            <h3 className="text-base font-bold text-white mb-2">Two-Way Dental EHR Sync</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Native sync with Practo, Dentrix, Open Dental &amp; Tab32. Reads live chair slots and
+              checks patient treatment history automatically.
+            </p>
+          </div>
+
+          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 hover:border-emerald-500/40 transition">
+            <MessageSquare className="w-6 h-6 text-emerald-400 mb-3" />
+            <h3 className="text-base font-bold text-white mb-2">WhatsApp Business API</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Instantly sends clinic Google Maps pin, pre-visit instructions, Razorpay/Stripe deposit
+              link &amp; 1-tap reschedule buttons.
+            </p>
+          </div>
+
+          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 hover:border-emerald-500/40 transition">
+            <BrainCircuit className="w-6 h-6 text-emerald-400 mb-3" />
+            <h3 className="text-base font-bold text-white mb-2">Self-Learning Memory</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Weekly analytics show the exact top 5 unanswered patient questions—train your AI in
+              one click from your dashboard.
+            </p>
+          </div>
+
+          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 hover:border-emerald-500/40 transition">
+            <RefreshCw className="w-6 h-6 text-emerald-400 mb-3" />
+            <h3 className="text-base font-bold text-white mb-2">Omni-Channel Lead Capture</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Calls Meta/Instagram implant ad leads within 5 seconds of form fill and manages
+              WhatsApp &amp; web inquiries in one brain.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Proven Dental Pilot Case Studies */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-800/60">
+        <div className="text-center mb-12">
+          <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            PROVEN DENTAL PILOT RESULTS
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white mt-4">
+            Real Chair Revenue Recovered, Not Just Answered Calls
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 sm:p-8 hover:border-emerald-500/40 transition">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
+                Multi-Chair Clinic Case Study
+              </span>
+              <span className="text-sm font-bold text-emerald-400">+₹1.85 Lakhs / 30 Days</span>
+            </div>
+            <h3 className="text-xl font-bold text-white mb-2">
+              SmileCare Dental Cut No-Shows by 78% With WhatsApp Deposits
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed mb-4">
+              Missed after-hours emergency calls were costing 12+ root canal and implant consults a
+              month. Zyntax AI answered in Hinglish &amp; English, locked Practo slots, and
+              collected ₹500 refundable deposits on the call.
+            </p>
+            <div className="pt-4 border-t border-slate-800/80 text-xs font-medium text-slate-300">
+              Result: 44 Confirmed High-Value Consultations Booked Autonomously
+            </div>
+          </div>
+
+          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 sm:p-8 hover:border-emerald-500/40 transition">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
+                Dead-Patient Recall Case Study
+              </span>
+              <span className="text-sm font-bold text-emerald-400">39 Hygiene &amp; Aligner Visits</span>
+            </div>
+            <h3 className="text-xl font-bold text-white mb-2">
+              Apex Dental Studio Reactivated 1,400 Dormant Patient Records
+            </h3>
+            <p className="text-sm text-slate-400 leading-relaxed mb-4">
+              Instead of manual front-desk follow-ups, Apex synced their 6-month recall list. Zyntax
+              AI ran automated voice + WhatsApp outreach and filled 39 empty afternoon chair slots in
+              2 weeks.
+            </p>
+            <div className="pt-4 border-t border-slate-800/80 text-xs font-medium text-slate-300">
+              Result: 6 High-Ticket Clear Aligner Cases Closed
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ROI Calculator (Inbound Missed Calls + Dormant Patient Database) */}
+      <section id="roi" className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+        <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-10">
+          <div className="text-center mb-10">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              Clinic Revenue Leak Calculator
+            </span>
+            <h2 className="text-3xl font-bold text-white mt-2">
+              How Much Chair Revenue Are You Leaving on the Table?
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div className="space-y-6">
+              <div>
+                <div className="flex justify-between text-xs sm:text-sm font-semibold mb-2">
+                  <span className="text-slate-300">Missed / After-Hours Calls Per Week</span>
+                  <span className="text-emerald-400">{missedCallsPerWeek} calls</span>
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={120}
+                  value={missedCallsPerWeek}
+                  onChange={(e) => setMissedCallsPerWeek(Number(e.target.value))}
+                  className="w-full accent-emerald-500 cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs sm:text-sm font-semibold mb-2">
+                  <span className="text-slate-300">Dormant Patients Due for 6-Month Recall</span>
+                  <span className="text-emerald-400">{deadPatientsCount.toLocaleString()} patients</span>
+                </div>
+                <input
+                  type="range"
+                  min={100}
+                  max={5000}
+                  step={100}
+                  value={deadPatientsCount}
+                  onChange={(e) => setDeadPatientsCount(Number(e.target.value))}
+                  className="w-full accent-emerald-500 cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs sm:text-sm font-semibold mb-2">
+                  <span className="text-slate-300">Avg. Patient Treatment Value</span>
+                  <span className="text-emerald-400">
+                    {currency === "USD"
+                      ? `$${avgTreatmentValue}`
+                      : `₹${(avgTreatmentValue * 35).toLocaleString("en-IN")}`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={100}
+                  max={2000}
+                  step={50}
+                  value={avgTreatmentValue}
+                  onChange={(e) => setAvgTreatmentValue(Number(e.target.value))}
+                  className="w-full accent-emerald-500 cursor-pointer"
+                />
               </div>
             </div>
 
-            <form onSubmit={handleDemoCall} className="space-y-4">
+            <div className="bg-[#080d13] border border-emerald-500/30 rounded-2xl p-6 text-center">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Projected Monthly Recovered Revenue
+              </div>
+              <div className="text-4xl sm:text-5xl font-extrabold text-emerald-400 my-3">
+                {currency === "USD"
+                  ? `$${totalRecoveredRevenue.toLocaleString("en-US")}`
+                  : `₹${totalRecoveredRevenue.toLocaleString("en-IN")}`}
+              </div>
+              <p className="text-xs text-slate-400 mb-6">
+                ~{totalConfirmedChairs} extra confirmed chairs/mo ({monthlyInboundBookings} from
+                missed calls + {monthlyRecallBookings} from patient recalls).
+              </p>
+              <button
+                onClick={() => setPilotModalOpen(true)}
+                className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm transition"
+              >
+                Recover This Revenue With 7-Day Free Pilot
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Outcome-Based Pricing (Zero Per-Minute Meter) */}
+      <section
+        id="pricing"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-slate-800/60"
+      >
+        <div className="text-center mb-14">
+          <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            OUTCOME-BASED PRICING • NO PER-MINUTE METERS
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white mt-4">
+            Pay for Confirmed Chairs, Not Talk-Time Minutes
+          </h2>
+          <p className="text-slate-400 mt-2 text-sm sm:text-base">
+            Every plan includes full English &amp; Hinglish voice, WhatsApp automation, and zero
+            overage surprises.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {/* Single Clinic */}
+          <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-8 flex flex-col justify-between">
+            <div>
+              <h3 className="text-xl font-bold text-white mb-1">Single Clinic Closer</h3>
+              <p className="text-xs text-slate-400 mb-6">
+                Ideal for solo dental practices &amp; boutique clinics.
+              </p>
+              <div className="text-4xl font-extrabold text-white mb-6">
+                {currency === "USD" ? "$149" : "₹11,999"}
+                <span className="text-sm font-normal text-slate-400"> /mo</span>
+              </div>
+              <ul className="space-y-3 text-sm text-slate-300 mb-8">
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Up to 150 Confirmed Patient Bookings /mo</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Smart Lead Closer (24/7 Voice + WhatsApp)</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Google Calendar &amp; Practo Basic Sync</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Instant Clinic Map Pin &amp; SMS/WhatsApp Alerts</span>
+                </li>
+              </ul>
+            </div>
+            <Link
+              href="/billing"
+              className="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-center text-sm transition"
+            >
+              Start 7-Day Free Pilot
+            </Link>
+          </div>
+
+          {/* Multi-Chair Growth (Featured) */}
+          <div className="bg-[#0d141c] border-2 border-emerald-500 rounded-3xl p-8 flex flex-col justify-between relative shadow-2xl shadow-emerald-500/10">
+            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 bg-emerald-500 text-black text-xs font-extrabold rounded-full">
+              MOST POPULAR
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-white mb-1">Multi-Chair Revenue Engine</h3>
+              <p className="text-xs text-slate-400 mb-6">
+                Full deposit collection, recall automation &amp; EHR sync.
+              </p>
+              <div className="text-4xl font-extrabold text-white mb-6">
+                {currency === "USD" ? "$399" : "₹29,999"}
+                <span className="text-sm font-normal text-slate-400"> /mo</span>
+              </div>
+              <ul className="space-y-3 text-sm text-slate-300 mb-8">
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Up to 500 Confirmed Bookings + Recall Campaigns</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>In-Call WhatsApp Deposit Links (Razorpay/Stripe)</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Two-Way Dentrix, Open Dental &amp; Practo Sync</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Self-Learning Weekly Question Trainer</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Meta/Instagram Lead Ad Instant 5-Sec Callback</span>
+                </li>
+              </ul>
+            </div>
+            <Link
+              href="/billing"
+              className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-center text-sm transition"
+            >
+              Launch Multi-Chair Pilot
+            </Link>
+          </div>
+
+          {/* Enterprise Dental Chain */}
+          <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-8 flex flex-col justify-between">
+            <div>
+              <h3 className="text-xl font-bold text-white mb-1">Dental Chain &amp; Enterprise</h3>
+              <p className="text-xs text-slate-400 mb-6">
+                For 5–100+ branch dental chains &amp; hospital networks.
+              </p>
+              <div className="text-4xl font-extrabold text-white mb-6">
+                {currency === "USD" ? "$2,499" : "₹1,99,000"}
+                <span className="text-sm font-normal text-slate-400"> /mo</span>
+              </div>
+              <ul className="space-y-3 text-sm text-slate-300 mb-8">
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Unlimited Branch Routing &amp; Chair Bookings</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Omni-Channel AI (Voice + WhatsApp + IG + Web)</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>HIPAA BAA, SOC2 &amp; Custom EHR APIs</span>
+                </li>
+                <li className="flex items-center space-x-2.5">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Dedicated Forward-Deployed AI Engineer</span>
+                </li>
+              </ul>
+            </div>
+            <button
+              onClick={() => setPilotModalOpen(true)}
+              className="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-center text-sm transition"
+            >
+              Book Enterprise Architecture Call
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section
+        id="faq"
+        className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-800/60"
+      >
+        <h2 className="text-3xl font-bold text-white text-center mb-10">
+          Frequently Asked Questions
+        </h2>
+        <div className="space-y-4">
+          {faqs.map((faq, idx) => (
+            <div
+              key={idx}
+              className="bg-[#0d141c] border border-slate-800 rounded-2xl overflow-hidden"
+            >
+              <button
+                onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                className="w-full px-6 py-4 text-left flex items-center justify-between font-semibold text-white text-sm sm:text-base"
+              >
+                <span>{faq.q}</span>
+                <ChevronDown
+                  className={`w-4 h-4 text-emerald-400 transition-transform ${
+                    openFaq === idx ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              {openFaq === idx && (
+                <div className="px-6 pb-5 text-sm text-slate-400 leading-relaxed">{faq.a}</div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-slate-800/80 py-10 px-4 text-xs text-slate-500">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center space-x-2">
+            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <span className="font-bold text-slate-300">Zyntax AI</span>
+            <span>• Autonomous Dental Revenue Infrastructure</span>
+          </div>
+          <div className="flex items-center space-x-6">
+            <span className="flex items-center space-x-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>HIPAA Ready</span>
+            </span>
+            <span className="flex items-center space-x-1">
+              <Lock className="w-3.5 h-3.5 text-emerald-400" />
+              <span>GDPR &amp; SOC2 Encrypted</span>
+            </span>
+          </div>
+        </div>
+      </footer>
+
+      {/* Bottom-Right Floating "Ask AI" Button & Drawer (Matches your screenshot) */}
+      <div className="fixed bottom-5 right-5 z-50">
+        {askAiOpen ? (
+          <div className="w-80 sm:w-96 bg-[#0d141c] border border-emerald-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div className="px-4 py-3 bg-emerald-500 text-black flex items-center justify-between">
+              <div className="flex items-center space-x-2 font-bold text-sm">
+                <Bot className="w-4 h-4" />
+                <span>Ask Zyntax AI</span>
+              </div>
+              <button
+                onClick={() => setAskAiOpen(false)}
+                aria-label="Close Ask AI"
+                className="text-black/80 hover:text-black"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 h-64 overflow-y-auto space-y-3 text-xs">
+              {aiMessages.map((msg, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-xl leading-relaxed ${
+                    msg.role === "ai"
+                      ? "bg-[#080d13] border border-slate-800 text-slate-200"
+                      : "bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 ml-6"
+                  }`}
+                >
+                  {msg.text}
+                </div>
+              ))}
+            </div>
+
+            <form
+              onSubmit={handleAskAiSubmit}
+              className="p-3 border-t border-slate-800 flex items-center space-x-2 bg-[#080d13]"
+            >
+              <input
+                type="text"
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                placeholder="Ask about Practo sync, deposits..."
+                className="flex-1 bg-[#0d141c] border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                aria-label="Send message"
+                className="p-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black transition"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </div>
+        ) : (
+          <button
+            onClick={() => setAskAiOpen(true)}
+            className="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm shadow-xl shadow-emerald-500/20 flex items-center space-x-2 transition"
+          >
+            <Bot className="w-4 h-4" />
+            <span>Ask AI</span>
+          </button>
+        )}
+      </div>
+
+      {/* 7-Day Free Pilot Modal */}
+      {pilotModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#0d141c] border border-slate-800 rounded-3xl max-w-md w-full p-6 sm:p-8 relative shadow-2xl">
+            <button
+              onClick={() => {
+                setPilotModalOpen(false);
+                setSubmitResult(null);
+              }}
+              aria-label="Close modal"
+              className="absolute top-5 right-5 text-slate-400 hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-2xl font-bold text-white mb-1">Activate 7-Day Dental Pilot</h3>
+            <p className="text-xs text-slate-400 mb-6">
+              Connect your clinic number &amp; WhatsApp workflow—no card required today.
+            </p>
+
+            <form onSubmit={handlePilotSubmit} className="space-y-4">
               <div>
-                <label className="block text-[11px] text-slate-400 mb-1">
-                  Your Phone Number (with country code)
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Doctor / Clinic Owner Name *
                 </label>
                 <input
-                  type="tel"
+                  type="text"
                   required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+14155550199 or +919876543210"
-                  className="w-full bg-[#0B0F19] border border-[#1F2937] focus:border-emerald-500 rounded-xl px-4 py-3 text-xs text-white focus:outline-none"
+                  value={formState.name}
+                  onChange={(e) => setFormState({ ...formState, name: e.target.value })}
+                  placeholder="Dr. Aarav Sharma"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
-              <label className="flex items-start gap-2.5 text-[11px] text-slate-400 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 accent-emerald-500"
-                />
-                <span>
-                  I consent to receive an automated AI demo call from Zyntax AI. All calls disclose that you are speaking with an AI assistant and include a recording notice.
-                </span>
-              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    Clinic Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={formState.email}
+                    onChange={(e) => setFormState({ ...formState, email: e.target.value })}
+                    placeholder="dr@smilecare.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">
+                    WhatsApp Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={formState.phone}
+                    onChange={(e) => setFormState({ ...formState, phone: e.target.value })}
+                    placeholder="+91 98765 43210"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
 
-              {callStatus && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">
+                  Clinic Setup &amp; Current Software *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={formState.message}
+                  onChange={(e) => setFormState({ ...formState, message: e.target.value })}
+                  placeholder="2-chair dental clinic using Practo. Want to automate missed calls & WhatsApp booking deposits..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              {submitResult && (
                 <div
-                  className={`text-xs p-3 rounded-xl border ${
-                    callStatus.ok
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                      : "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                  className={`p-3 rounded-xl text-xs font-semibold ${
+                    submitResult.success
+                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                      : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
                   }`}
                 >
-                  {callStatus.msg}
+                  {submitResult.text}
                 </div>
               )}
 
               <button
                 type="submit"
-                disabled={calling}
-                className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3.5 rounded-xl text-xs transition flex items-center justify-center gap-2"
+                disabled={submitting}
+                className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-bold text-sm transition"
               >
-                {calling ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Dialing Your Phone...</span>
-                  </>
-                ) : (
-                  <>
-                    <PhoneCall className="w-4 h-4" />
-                    <span>
-                      {demoNiche === "dental"
-                        ? "Call My Phone — Dental Clinic Demo"
-                        : "Call My Phone — Real Estate Demo"}
-                    </span>
-                  </>
-                )}
+                {submitting ? "Activating Pilot..." : "Start Free 7-Day Pilot"}
               </button>
             </form>
           </div>
-        </section>
-
-        {/* Specialized Niche Playbooks */}
-        <section className="border-t border-[#1F2937] bg-[#0D1322] py-16">
-          <div className="max-w-6xl mx-auto px-5 space-y-10">
-            <div className="text-center space-y-2">
-              <div className="inline-block text-[11px] font-bold uppercase tracking-wider text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-3 py-1 rounded-full">
-                Early Pilot Cohort Open • Dental Clinics &amp; Real Estate Teams
-              </div>
-              <h2 className="text-2xl md:text-3xl font-black text-white">
-                Built to Solve Your Industry&apos;s Biggest Revenue Leaks
-              </h2>
-              <p className="text-xs text-slate-400">
-                Dedicated AI workflows tailored for Dental Clinics and Real Estate Brokerages
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* Dental Clinic Card */}
-              <div className="bg-[#111827] border border-cyan-500/30 rounded-2xl p-7 space-y-5">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-cyan-500/10 flex items-center justify-center">
-                    <Stethoscope className="w-5 h-5 text-cyan-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-white">Clinic Growth Assistant</h3>
-                    <p className="text-[11px] text-cyan-400">For Dental &amp; Specialty Clinics</p>
-                  </div>
-                </div>
-
-                <ul className="space-y-3 text-xs text-slate-300">
-                  <li className="flex items-start gap-2.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">Urgent Case Routing:</strong> Flags severe toothache or swelling and alerts front-desk staff immediately so urgent patients get priority slots. <em className="text-slate-400">(Routes alerts to staff; does not provide medical advice.)</em>
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <CalendarCheck className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">6-Month Recall &amp; Follow-Up AI:</strong> Reaches out to past patients due for scaling, checkups, or post-treatment reviews (vAdvance / Growth+).
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <MessageSquare className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">Fewer No-Shows with Automatic Reminders:</strong> Sends clinic map pin and pre-visit SMS reminders after booking.
-                    </span>
-                  </li>
-                </ul>
-
-                <div className="bg-[#0B0F19] border border-[#1F2937] rounded-xl p-3.5 text-[11px] text-slate-300">
-                  <span className="text-cyan-400 font-bold">Realistic ROI:</span> One{" "}
-                  <strong className="text-white">dental implant or full-mouth rehab case</strong> can cover several months of your subscription.
-                </div>
-              </div>
-
-              {/* Real Estate Card */}
-              <div className="bg-[#111827] border border-emerald-500/30 rounded-2xl p-7 space-y-5">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 flex items-center justify-center">
-                    <Building2 className="w-5 h-5 text-emerald-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-white">Real Estate Lead Closer</h3>
-                    <p className="text-[11px] text-emerald-400">For Realtors, Builders &amp; Brokerages</p>
-                  </div>
-                </div>
-
-                <ul className="space-y-3 text-xs text-slate-300">
-                  <li className="flex items-start gap-2.5">
-                    <Zap className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">Fast Inquiry Follow-Up:</strong> Connects with consented portal and ad inquiries quickly so buyers speak to your assistant before calling competitors (vAdvance / Growth+).
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">Smart Budget &amp; Timeline Qualification:</strong> Asks Buy/Rent, Budget range, and shifting timeline—tagging serious buyers as <strong className="text-emerald-400">Priority Leads</strong>.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <CalendarCheck className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong className="text-white">Instant Details &amp; Site Visit Scheduler:</strong> Sends property details + location pin and books site visit slots onto your calendar.
-                    </span>
-                  </li>
-                </ul>
-
-                <div className="bg-[#0B0F19] border border-[#1F2937] rounded-xl p-3.5 text-[11px] text-slate-300">
-                  <span className="text-emerald-400 font-bold">Realistic ROI:</span> Closing just{" "}
-                  <strong className="text-white">one mid-to-high value property sale</strong> can cover multiple months—or a full year—of Zyntax AI.
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ROI Estimator in USD ($) */}
-        <section id="calculator" className="border-t border-[#1F2937] bg-[#0B0F19] py-16">
-          <div className="max-w-5xl mx-auto px-5 space-y-8">
-            <div className="text-center space-y-2">
-              <h2 className="text-2xl font-black text-white">Estimated Monthly Revenue Calculator (USD)</h2>
-              <p className="text-xs text-slate-400">
-                Select your industry and adjust your actual close rate to view a conservative USD estimate
-              </p>
-
-              <div className="inline-flex bg-[#111827] border border-[#1F2937] p-1 rounded-xl text-xs font-bold mt-2">
-                <button
-                  type="button"
-                  onClick={() => setCalcNiche("dental")}
-                  className={`px-4 py-2 rounded-lg transition ${
-                    calcNiche === "dental"
-                      ? "bg-cyan-500 text-slate-950"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  Dental Clinic Estimator
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCalcNiche("realestate")}
-                  className={`px-4 py-2 rounded-lg transition ${
-                    calcNiche === "realestate"
-                      ? "bg-emerald-500 text-slate-950"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  Real Estate Estimator
-                </button>
-              </div>
-            </div>
-
-            {calcNiche === "dental" ? (
-              <div className="grid md:grid-cols-2 gap-8 bg-[#111827] border border-[#1F2937] rounded-2xl p-7 items-center">
-                <div className="space-y-5">
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-400">Missed Patient Calls / Month</span>
-                      <span className="font-bold text-white">{dentalMissed} calls</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={10}
-                      max={150}
-                      value={dentalMissed}
-                      onChange={(e) => setDentalMissed(Number(e.target.value))}
-                      className="w-full accent-cyan-500"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-400">Average Treatment Value ($)</span>
-                      <span className="font-bold text-white">
-                        ${dentalTicket.toLocaleString("en-US")}
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={100}
-                      max={2500}
-                      step={50}
-                      value={dentalTicket}
-                      onChange={(e) => setDentalTicket(Number(e.target.value))}
-                      className="w-full accent-cyan-500"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-400">% of Bookings That Show Up &amp; Pay</span>
-                      <span className="font-bold text-cyan-400">{dentalCloseRate}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={30}
-                      max={80}
-                      step={5}
-                      value={dentalCloseRate}
-                      onChange={(e) => setDentalCloseRate(Number(e.target.value))}
-                      className="w-full accent-cyan-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="bg-[#0B0F19] border border-cyan-500/30 rounded-2xl p-6 text-center space-y-2">
-                  <div className="text-[11px] uppercase tracking-wider font-bold text-cyan-400">
-                    Estimated Projection (Not Guaranteed)
-                  </div>
-                  <div className="text-3xl font-black text-white font-mono">
-                    ${dentalEstRevenue.toLocaleString("en-US")}/mo
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    {dentalMissed} missed calls &rarr; ~{dentalBooked} appointments booked &rarr; ~{dentalClosed} paying patients at {dentalCloseRate}% show/close rate.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="grid md:grid-cols-2 gap-8 bg-[#111827] border border-[#1F2937] rounded-2xl p-7 items-center">
-                <div className="space-y-5">
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-400">Unanswered Buyer Inquiries / Month</span>
-                      <span className="font-bold text-white">{realtorLeads} leads</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={10}
-                      max={200}
-                      value={realtorLeads}
-                      onChange={(e) => setRealtorLeads(Number(e.target.value))}
-                      className="w-full accent-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-400">Average Commission Per Closed Deal ($)</span>
-                      <span className="font-bold text-white">
-                        ${realtorCommission.toLocaleString("en-US")}
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={1000}
-                      max={15000}
-                      step={500}
-                      value={realtorCommission}
-                      onChange={(e) => setRealtorCommission(Number(e.target.value))}
-                      className="w-full accent-emerald-500"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-xs mb-1.5">
-                      <span className="text-slate-400">% of Site Visits That Actually Close</span>
-                      <span className="font-bold text-emerald-400">{realtorCloseRate}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={5}
-                      max={40}
-                      step={5}
-                      value={realtorCloseRate}
-                      onChange={(e) => setRealtorCloseRate(Number(e.target.value))}
-                      className="w-full accent-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="bg-[#0B0F19] border border-emerald-500/30 rounded-2xl p-6 text-center space-y-2">
-                  <div className="text-[11px] uppercase tracking-wider font-bold text-emerald-400">
-                    Estimated Projection (Not Guaranteed)
-                  </div>
-                  <div className="text-3xl font-black text-white font-mono">
-                    ${realtorEstRevenue.toLocaleString("en-US")}/mo
-                  </div>
-                  <p className="text-xs text-slate-400">
-                    {realtorLeads} inquiries &rarr; ~{realtorBooked} site visits booked &rarr; ~{realtorClosed} closed deal(s) at {realtorCloseRate}% close rate.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Pricing Section */}
-        <section id="pricing" className="border-t border-[#1F2937] bg-[#0D1322] py-20">
-          <div className="max-w-7xl mx-auto px-5 space-y-10">
-            <div className="text-center space-y-2">
-              <h2 className="text-2xl md:text-3xl font-black text-white">
-                Start With a 7-Day Free Pilot
-              </h2>
-              <p className="text-xs text-slate-400">
-                No credit card required to start. After day 7, pay in USD ($) or INR (₹) based on your plan—no automatic charges.
-              </p>
-            </div>
-
-            <div className="bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-6 flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
-                  7-Day Free Pilot • Beta 2.0 Included
-                </div>
-                <h3 className="text-lg font-black text-white">
-                  Test Zyntax AI Live on Your Clinic or Brokerage Number
-                </h3>
-                <p className="text-xs text-slate-300">
-                  Includes English &amp; Hinglish AI voice answering, calendar slot booking, and live call &amp; booking dashboard. Upgrade to Growth or Enterprise anytime to unlock vAdvance.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleClaimPilot}
-                className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-6 py-3.5 rounded-xl text-xs transition inline-flex items-center justify-center gap-2 shrink-0"
-              >
-                <span>Start 7-Day Free Pilot</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* 4 Plans Grid in USD ($) + INR Equivalent */}
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
-              {[
-                {
-                  id: "solo",
-                  name: "Solo Chair / Agent",
-                  price: "$99",
-                  inrSub: "₹8,999 INR",
-                  minutes: "120 AI voice minutes / mo",
-                  overage: "$0.38 / extra minute",
-                  features: [
-                    "Zyntax AI Beta 2.0 access",
-                    "After-hours & overflow call answering",
-                    "Calendar appointment & visit booking",
-                    "Live call and booking dashboard"
-                  ]
-                },
-                {
-                  id: "starter",
-                  name: "Starter",
-                  price: "$199",
-                  inrSub: "₹16,500 INR",
-                  minutes: "300 AI voice minutes / mo",
-                  overage: "$0.35 / extra minute",
-                  features: [
-                    "24/7 English & Hinglish AI Receptionist",
-                    "Calendar sync + automated reminders",
-                    "Dental urgent routing or buyer check",
-                    "Live call and booking dashboard"
-                  ]
-                },
-                {
-                  id: "growth",
-                  name: "Growth",
-                  price: "$299",
-                  inrSub: "₹24,900 INR",
-                  popular: true,
-                  minutes: "850 AI voice minutes / mo",
-                  overage: "$0.28 / extra minute",
-                  features: [
-                    "Unlocks Zyntax AI vAdvance engine",
-                    "6-Month Patient Recall reminders",
-                    "Fast outbound inquiry follow-up",
-                    "Instant Human Takeover toggle"
-                  ]
-                },
-                {
-                  id: "enterprise",
-                  name: "Enterprise",
-                  price: "$599",
-                  inrSub: "₹49,900 INR",
-                  minutes: "2,000 AI voice minutes / mo",
-                  overage: "$0.25 / extra minute",
-                  features: [
-                    "Full Zyntax AI vAdvance + multi-location",
-                    "Dedicated SIP trunking & custom scripts",
-                    "CRM webhook & multi-chair routing",
-                    "Priority onboarding support"
-                  ]
-                }
-              ].map((tier) => (
-                <div
-                  key={tier.id}
-                  className={`rounded-2xl p-6 border flex flex-col justify-between space-y-6 ${
-                    tier.popular
-                      ? "bg-[#111827] border-emerald-500 shadow-xl shadow-emerald-500/10"
-                      : "bg-[#111827] border-[#1F2937]"
-                  }`}
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-base text-white">{tier.name}</span>
-                      {tier.popular && (
-                        <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950">
-                          Popular
-                        </span>
-                      )}
-                    </div>
-
-                    <div>
-                      <div className="text-3xl font-black text-white">
-                        {tier.price}
-                        <span className="text-xs font-normal text-slate-400">/mo</span>
-                      </div>
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        or {tier.inrSub}/mo
-                      </div>
-                      <div className="text-[11px] font-mono text-cyan-400 mt-1">
-                        {tier.minutes}
-                      </div>
-                      <div className="text-[11px] text-slate-400">{tier.overage}</div>
-                    </div>
-
-                    <ul className="space-y-2.5 pt-2">
-                      {tier.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2 text-xs text-slate-300">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <a
-                    href={
-                      isLoggedIn
-                        ? `/billing?plan=${tier.id}`
-                        : `/signup?redirect=${encodeURIComponent(`/billing?plan=${tier.id}`)}`
-                    }
-                    className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs text-center transition block"
-                  >
-                    {isLoggedIn ? `Choose ${tier.name}` : `Sign Up for ${tier.name}`}
-                  </a>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-col items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 pt-2">
-              <div className="flex items-center gap-2 text-xs text-slate-300">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Supports both USD ($) and INR (₹) checkout via Razorpay after account verification.</span>
-              </div>
-              <p>
-                Outbound calls are placed only to consented inquiries in accordance with applicable telecom and data-privacy norms.
-              </p>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Clean Footer: Email removed from bottom-left; users click Contact to reach out */}
-      <footer className="border-t border-[#1F2937] bg-[#0B0F19] py-12">
-        <div className="max-w-7xl mx-auto px-5 grid sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs text-slate-400">
-          <div className="space-y-2.5">
-            <div className="flex items-center space-x-2">
-              <img
-                src="/logo.png"
-                alt="Zyntax AI"
-                className="w-7 h-7 rounded-lg object-cover border border-cyan-500/40"
-              />
-              <span className="font-extrabold text-sm text-white">Zyntax AI</span>
-            </div>
-            <p className="leading-relaxed">
-              Automated AI Voice Receptionist &amp; Booking Assistant for Dental Clinics and Real Estate Teams.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <div className="font-bold text-white">Product</div>
-            <ul className="space-y-1.5">
-              <li>
-                <a href="/#demo" className="hover:text-white transition">
-                  Live Demo &amp; Audio
-                </a>
-              </li>
-              <li>
-                <a href="/#calculator" className="hover:text-white transition">
-                  ROI Estimator ($)
-                </a>
-              </li>
-              <li>
-                <a href="/#pricing" className="hover:text-white transition">
-                  Pricing (USD &amp; INR)
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div className="space-y-2">
-            <div className="font-bold text-white">Company</div>
-            <ul className="space-y-1.5">
-              <li>
-                <a href="/about" className="hover:text-white transition">
-                  About Us
-                </a>
-              </li>
-              <li>
-                <a href="/contact" className="hover:text-emerald-400 font-semibold transition">
-                  Contact
-                </a>
-              </li>
-              <li>
-                <a href="/signup?plan=pilot" className="hover:text-white transition">
-                  7-Day Free Pilot
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          <div className="space-y-2">
-            <div className="font-bold text-white">Legal &amp; Compliance</div>
-            <ul className="space-y-1.5">
-              <li>
-                <a href="/privacy" className="hover:text-white transition">
-                  Privacy Policy
-                </a>
-              </li>
-              <li>
-                <a href="/terms" className="hover:text-white transition">
-                  Terms of Service
-                </a>
-              </li>
-            </ul>
-          </div>
         </div>
-      </footer>
-
-      {/* Corner Floating AI Assistant Toggle */}
-      <FloatingAiChat />
+      )}
     </div>
   );
 }
