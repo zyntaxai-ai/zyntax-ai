@@ -1,275 +1,194 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import {
-  PhoneIncoming,
-  CalendarCheck,
-  Flame,
-  AlertTriangle,
-  Sparkles,
-  CheckCircle2,
-  CreditCard,
-  LogOut,
-  UserCheck,
-  MessageSquare
-} from "lucide-react";
-import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { createClient } from "@supabase/supabase-js";
+import { PhoneCall, CalendarCheck, IndianRupee, LogOut, RefreshCw } from "lucide-react";
 
-const SAMPLE_CLOSER_LOGS = [
-  {
-    id: "CL-104",
-    caller: "+91 98260 44120",
-    niche: "Dental Clinic",
-    intent: "Severe Tooth Pain & Swelling",
-    tag: "EMERGENCY TRIAGE",
-    tagColor: "bg-rose-500/15 text-rose-400 border-rose-500/30",
-    action: "Priority 5:00 PM Slot Booked + Doctor Alerted",
-    time: "12 mins ago"
-  },
-  {
-    id: "CL-103",
-    caller: "+91 99812 77309",
-    niche: "Real Estate",
-    intent: "3 BHK Buy • Budget ₹1.5 Cr • Shifting in 2 Months",
-    tag: "HOT LEAD (₹1.5 Cr)",
-    tagColor: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-    action: "PDF Brochure Sent + Saturday 11 AM Site Visit Locked",
-    time: "38 mins ago"
-  },
-  {
-    id: "CL-102",
-    caller: "+91 94251 19844",
-    niche: "Dental Clinic",
-    intent: "6-Month Post-Root Canal Recall Checkup",
-    tag: "RECALL BOOKED",
-    tagColor: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
-    action: "Tomorrow 11:30 AM Slot Confirmed + Maps Pin Sent",
-    time: "2 hours ago"
-  },
-  {
-    id: "CL-101",
-    caller: "+91 91098 65210",
-    niche: "Real Estate",
-    intent: "99acres Inquiry • 2 BHK Investment • ₹75L Budget",
-    tag: "SITE VISIT LOCKED",
-    tagColor: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-    action: "10-Sec Speed-to-Lead Call Completed + Brochure Sent",
-    time: "4 hours ago"
-  }
-];
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const supabase =
+  supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
-function DashboardContent() {
-  const searchParams = useSearchParams();
-  const pilotJustActivated = searchParams.get("pilot") === "activated";
-  const paymentSuccess = searchParams.get("payment") === "success";
+export default function CloserConsoleDashboard() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [userEmail, setUserEmail] = useState<string>("");
 
-  const [userEmail, setUserEmail] = useState("");
-  const [activePlan, setActivePlan] = useState("7-Day Free Pilot");
-  const [humanTakeover, setHumanTakeover] = useState(false);
+  // Closer Console Metrics initialized strictly to 0
+  const [stats, setStats] = useState({
+    totalCallsHandled: 0,
+    confirmedChairs: 0,
+    depositsCollected: 0,
+    pendingFollowups: 0,
+  });
 
   useEffect(() => {
-    async function loadSession() {
-      const savedPlan = localStorage.getItem("zyntax_active_plan");
-      if (savedPlan) setActivePlan(savedPlan);
+    let mounted = true;
 
-      if (isSupabaseConfigured && supabase) {
-        const {
-          data: { session }
-        } = await supabase.auth.getSession();
-        if (session?.user) {
-          setUserEmail(session.user.email || "");
-          return;
-        }
+    async function verifySession() {
+      if (!supabase) {
+        setLoading(false);
+        return;
       }
 
-      const localUser = localStorage.getItem("zyntax_user");
-      if (localUser) {
-        try {
-          setUserEmail(JSON.parse(localUser).email || "");
-        } catch {}
+      const { data } = await supabase.auth.getSession();
+      if (!mounted) return;
+
+      if (!data.session) {
+        router.replace("/login");
       } else {
-        window.location.href = "/login";
+        setUserEmail(data.session.user.email || "");
+        setLoading(false);
       }
     }
-    loadSession();
-  }, []);
+
+    verifySession();
+
+    const { data: authListener } = supabase
+      ? supabase.auth.onAuthStateChange((_event, session) => {
+          if (!session && mounted) {
+            router.replace("/login");
+          } else if (session && mounted) {
+            setUserEmail(session.user.email || "");
+            setLoading(false);
+          }
+        })
+      : { data: { subscription: { unsubscribe: () => {} } } };
+
+    return () => {
+      mounted = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, [router]);
 
   const handleLogout = async () => {
-    if (isSupabaseConfigured && supabase) {
+    if (supabase) {
       await supabase.auth.signOut();
     }
-    localStorage.removeItem("zyntax_user");
-    localStorage.removeItem("zyntax_active_plan");
-    window.location.href = "/";
+    router.replace("/login");
   };
 
+  const resetConsoleToZero = () => {
+    setStats({
+      totalCallsHandled: 0,
+      confirmedChairs: 0,
+      depositsCollected: 0,
+      pendingFollowups: 0,
+    });
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#070b10] text-slate-300 flex items-center justify-center text-sm">
+        Loading Zyntax AI Closer Console...
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-slate-100 p-5 md:p-8">
-      <div className="max-w-6xl mx-auto space-y-7">
-        {/* Top Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1F2937] pb-5">
-          <div className="flex items-center gap-3">
-            <a href="/" className="flex items-center gap-2.5">
-              <img
-                src="/logo.png"
-                alt="Zyntax AI"
-                className="w-9 h-9 rounded-lg object-cover border border-cyan-500/40"
-              />
-              <div>
-                <span className="font-extrabold text-base text-white block leading-none">
-                  Zyntax AI Closer Console
-                </span>
-                <span className="text-[11px] text-slate-400">{userEmail || "Verified Workspace"}</span>
-              </div>
-            </a>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 bg-[#111827] border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="font-bold text-emerald-400">{activePlan}</span>
+    <div className="min-h-screen bg-[#070b10] text-slate-100 font-sans">
+      {/* Unified Header with Exact Same Zyntax AI Logo */}
+      <header className="border-b border-slate-800/80 bg-[#070b10]/95">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <Link href="/" className="flex items-center space-x-2.5">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                className="w-4.5 h-4.5 text-black"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M5 7h14L5 17h14" />
+              </svg>
             </div>
+            <span className="text-lg font-extrabold tracking-tight text-white">Zyntax AI</span>
+          </Link>
 
-            <a
-              href="/billing"
-              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-2 rounded-xl text-xs inline-flex items-center gap-1.5 transition"
-            >
-              <CreditCard className="w-3.5 h-3.5" />
-              <span>Upgrade Plan</span>
-            </a>
-
+          <div className="flex items-center space-x-4">
+            {userEmail && (
+              <span className="hidden sm:inline text-xs text-slate-400">{userEmail}</span>
+            )}
             <button
-              type="button"
               onClick={handleLogout}
-              className="bg-[#111827] hover:border-rose-500/50 text-slate-300 hover:text-rose-400 border border-[#1F2937] px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition"
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-[#0d141c] border border-slate-800 hover:border-rose-500/40 text-xs font-semibold text-slate-300 hover:text-rose-400 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Logout</span>
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Status Banners */}
-        {(pilotJustActivated || paymentSuccess) && (
-          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 flex items-center gap-3 text-xs text-emerald-300">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-            <span>
-              {paymentSuccess
-                ? "Payment confirmed! Your paid Zyntax AI Closer tier is now active."
-                : "Your 7-Day Free Pilot is active! Hinglish & English AI Closer workflows are ready."}
-            </span>
-          </div>
-        )}
-
-        {/* KPI Cards */}
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[#111827] border border-[#1F2937] rounded-2xl p-5 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>AI Handled Calls</span>
-              <PhoneIncoming className="w-4 h-4 text-cyan-400" />
-            </div>
-            <div className="text-2xl font-black text-white">142</div>
-            <div className="text-[11px] text-emerald-400">100% answered under 1.2 sec</div>
+      {/* Main Closer Console (All Values at 0) */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-white">Closer Console</h1>
+            <p className="text-xs text-slate-400 mt-1">
+              Live clinic call telemetry, confirmed chair bookings &amp; deposit tracking
+            </p>
           </div>
 
-          <div className="bg-[#111827] border border-[#1F2937] rounded-2xl p-5 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Qualified Hot Leads</span>
-              <Flame className="w-4 h-4 text-emerald-400" />
+          <button
+            onClick={resetConsoleToZero}
+            className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#0d141c] border border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 self-start"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Reset Metrics (0)</span>
+          </button>
+        </div>
+
+        {/* 4 Zeroed Metric Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-10">
+          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+              <span>Calls Handled</span>
+              <PhoneCall className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-2xl font-black text-emerald-400">38</div>
-            <div className="text-[11px] text-slate-400">Budget &amp; timeline verified</div>
+            <div className="text-3xl font-extrabold text-white">{stats.totalCallsHandled}</div>
           </div>
 
-          <div className="bg-[#111827] border border-[#1F2937] rounded-2xl p-5 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Appointments / Visits</span>
-              <CalendarCheck className="w-4 h-4 text-cyan-400" />
+          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+              <span>Confirmed Chairs</span>
+              <CalendarCheck className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-2xl font-black text-white">29</div>
-            <div className="text-[11px] text-cyan-400">Auto-synced with SMS/Location</div>
+            <div className="text-3xl font-extrabold text-white">{stats.confirmedChairs}</div>
           </div>
 
-          <div className="bg-[#111827] border border-[#1F2937] rounded-2xl p-5 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span>Emergency Alerts</span>
-              <AlertTriangle className="w-4 h-4 text-rose-400" />
+          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+              <span>Deposits Collected</span>
+              <IndianRupee className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-2xl font-black text-rose-400">6</div>
-            <div className="text-[11px] text-slate-400">Priority routed to staff</div>
+            <div className="text-3xl font-extrabold text-emerald-400">
+              ₹{stats.depositsCollected}
+            </div>
+          </div>
+
+          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+              <span>Pending Follow-Ups</span>
+              <RefreshCw className="w-4 h-4 text-emerald-400" />
+            </div>
+            <div className="text-3xl font-extrabold text-white">{stats.pendingFollowups}</div>
           </div>
         </div>
 
-        {/* Human Takeover & Live Closer Feed */}
-        <div className="bg-[#111827] border border-[#1F2937] rounded-2xl p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#1F2937] pb-4">
-            <div>
-              <h2 className="text-base font-bold text-white">Live AI Closer Activity Feed</h2>
-              <p className="text-xs text-slate-400">
-                Real-time lead qualification tags, emergency triage, and automated bookings
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setHumanTakeover(!humanTakeover)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold border inline-flex items-center gap-2 transition ${
-                humanTakeover
-                  ? "bg-amber-500/20 border-amber-500 text-amber-300"
-                  : "bg-[#0B0F19] border-[#1F2937] text-slate-300 hover:border-slate-600"
-              }`}
-            >
-              <UserCheck className="w-4 h-4" />
-              <span>{humanTakeover ? "Human Takeover: ON" : "AI Autopilot: ACTIVE"}</span>
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {SAMPLE_CLOSER_LOGS.map((log) => (
-              <div
-                key={log.id}
-                className="bg-[#0B0F19] border border-[#1F2937] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-white">{log.caller}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">
-                      {log.niche}
-                    </span>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded-full border font-extrabold ${log.tagColor}`}
-                    >
-                      {log.tag}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300">{log.intent}</p>
-                  <p className="text-[11px] text-emerald-400 flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5" />
-                    <span>{log.action}</span>
-                  </p>
-                </div>
-
-                <div className="text-[11px] text-slate-500 shrink-0">{log.time}</div>
-              </div>
-            ))}
-          </div>
+        {/* Empty State Activity Log */}
+        <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-10 text-center">
+          <p className="text-sm font-semibold text-white mb-1">No Active Calls Yet (0)</p>
+          <p className="text-xs text-slate-400">
+            Connect your clinic Twilio number or trigger a test call from the home page to see live
+            closer logs here.
+          </p>
         </div>
-      </div>
+      </main>
     </div>
-  );
-}
-
-export default function DashboardPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#0B0F19] text-slate-400 p-10 text-xs">
-          Loading closer console...
-        </div>
-      }
-    >
-      <DashboardContent />
-    </Suspense>
   );
 }
