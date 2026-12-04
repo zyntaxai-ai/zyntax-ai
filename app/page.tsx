@@ -40,7 +40,7 @@ function ZyntaxLogo({ size = "md" }: { size?: "sm" | "md" }) {
         <svg
           viewBox="0 0 24 24"
           fill="none"
-          className={`${size === "sm" ? "w-4 h-4" : "w-4 h-4"} text-black`}
+          className="w-4 h-4 text-black"
           stroke="currentColor"
           strokeWidth="2.5"
           strokeLinecap="round"
@@ -69,9 +69,8 @@ export default function ZyntaxAILanding() {
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Currency & Voice Style State
-  const [currency, setCurrency] = useState<"INR" | "USD">("INR");
-  const [voiceStyle, setVoiceStyle] = useState<"English" | "Hinglish">("Hinglish");
+  // Voice Style & Demo State
+  const [voiceStyle, setVoiceStyle] = useState<"English" | "Hinglish">("English");
   const [selectedDemo, setSelectedDemo] = useState<"emergency" | "recall">("emergency");
   const [playingSample, setPlayingSample] = useState<"emergency" | "recall" | null>(null);
 
@@ -80,22 +79,22 @@ export default function ZyntaxAILanding() {
   const [consentChecked, setConsentChecked] = useState(false);
   const [callStatus, setCallStatus] = useState<"idle" | "calling" | "sent">("idle");
 
-  // Outcome-Focused ROI Calculator State
+  // Outcome-Focused ROI Calculator State (USD)
   const [missedCallsPerWeek, setMissedCallsPerWeek] = useState<number>(25);
   const [deadPatientsCount, setDeadPatientsCount] = useState<number>(800);
-  const [avgTreatmentValue, setAvgTreatmentValue] = useState<number>(350);
+  const [avgTreatmentValue, setAvgTreatmentValue] = useState<number>(450);
 
   // FAQ Accordion State
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // Floating "Ask AI" Widget State (Connected to /api/chat)
+  // Floating "Ask AI" Widget State
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [aiInput, setAiInput] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMessages, setAiMessages] = useState<{ role: "user" | "ai"; text: string }[]>([
     {
       role: "ai",
-      text: "Hi! I'm Zyntax AI's Dental Revenue Assistant. Ask me anything about Practo/Dentrix sync, WhatsApp booking deposits, or our 7-day free pilot!",
+      text: "Hi! I'm Zyntax AI's Dental Revenue Assistant. Ask me anything about Dentrix/Open Dental/Practo sync, SMS & WhatsApp booking deposits, or our 7-day free pilot!",
     },
   ]);
 
@@ -240,12 +239,11 @@ export default function ZyntaxAILanding() {
     }
   };
 
-  // ROI Calculations
+  // Pure USD ROI Calculations
   const monthlyInboundBookings = Math.round(missedCallsPerWeek * 4 * 0.4);
   const monthlyRecallBookings = Math.round(deadPatientsCount * 0.04);
   const totalConfirmedChairs = monthlyInboundBookings + monthlyRecallBookings;
-  const effectiveTreatmentVal = currency === "USD" ? avgTreatmentValue : avgTreatmentValue * 35;
-  const totalRecoveredRevenue = totalConfirmedChairs * effectiveTreatmentVal;
+  const totalRecoveredRevenue = totalConfirmedChairs * avgTreatmentValue;
 
   const faqs = [
     {
@@ -253,12 +251,12 @@ export default function ZyntaxAILanding() {
       a: "Clinics care about filled chairs, not call duration. Our plans are built around confirmed appointments and revenue outcomes—so you never worry about extra per-minute meter charges.",
     },
     {
-      q: "How does the WhatsApp + In-Call Deposit flow eliminate no-shows?",
-      a: "While speaking with the patient, Zyntax AI sends an instant WhatsApp message containing your clinic location pin and a Razorpay/Stripe refundable deposit link. Once paid, the chair locks automatically.",
+      q: "How does the SMS & WhatsApp In-Call Deposit flow eliminate no-shows?",
+      a: "While speaking with the patient, Zyntax AI sends an instant SMS/WhatsApp message containing your clinic location pin and a Stripe/Razorpay refundable deposit link. Once paid, the chair locks automatically.",
     },
     {
       q: "Which dental software and CRMs does Zyntax AI integrate with?",
-      a: "We offer native two-way sync with Practo, Dentrix, Open Dental, Tab32, and Google Calendar, plus instant webhook triggers from Meta/Instagram Lead Ads.",
+      a: "We offer native two-way sync with Dentrix, Open Dental, Tab32, Practo, and Google Calendar, plus instant webhook triggers from Meta/Instagram Lead Ads.",
     },
     {
       q: "How does the Self-Learning Memory improve over time?",
@@ -347,7 +345,7 @@ export default function ZyntaxAILanding() {
           <div className="lg:col-span-6 space-y-6">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-xs font-medium text-emerald-400">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Autonomous Dental Revenue Closer • HIPAA &amp; Practo Ready</span>
+              <span>Autonomous Dental Revenue Closer • HIPAA &amp; Dentrix Ready</span>
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-white leading-[1.08]">
@@ -357,9 +355,8 @@ export default function ZyntaxAILanding() {
 
             <p className="text-base sm:text-lg text-slate-400 leading-relaxed">
               Built exclusively for dental clinics &amp; multi-chair chains. Zyntax AI answers
-              missed calls in natural English &amp; Hinglish, syncs two-way with Practo &amp;
-              Dentrix, sends instant WhatsApp map pins, and collects refundable deposits on the
-              call.
+              missed calls in 0.8s, syncs two-way with Dentrix, Open Dental &amp; Practo, sends
+              instant map pins, and collects refundable deposits on the call.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
@@ -369,7 +366,7 @@ export default function ZyntaxAILanding() {
                   <span>24/7 Pain Triage &amp; EHR Sync</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Urgent toothache routing to staff, live chair booking in Practo/Dentrix &amp;
+                  Urgent toothache routing to staff, live chair booking in Dentrix/Practo &amp;
                   6-month hygiene recalls.
                 </p>
               </div>
@@ -377,11 +374,11 @@ export default function ZyntaxAILanding() {
               <div className="bg-[#0d141c] border border-slate-800/90 rounded-2xl p-4">
                 <div className="flex items-center space-x-2 text-emerald-400 font-bold text-sm mb-1.5">
                   <CreditCard className="w-4 h-4" />
-                  <span>WhatsApp + In-Call Deposits</span>
+                  <span>SMS/WhatsApp + In-Call Deposits</span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Sends Razorpay/Stripe token links &amp; Google Maps pin on WhatsApp to eliminate
-                  no-shows.
+                  Sends Stripe/Razorpay token links &amp; Google Maps pin right on the call to
+                  eliminate no-shows.
                 </p>
               </div>
             </div>
@@ -480,29 +477,30 @@ export default function ZyntaxAILanding() {
                     {playingSample === "emergency" ? (
                       <>
                         <p className="text-emerald-400">
-                          AI: &ldquo;Namaste! SmileCare Dental, main aapki kaise help kar sakti
-                          hoon?&rdquo;
+                          AI: &ldquo;Hi! Thanks for calling SmileCare Dental. How can I help you
+                          today?&rdquo;
                         </p>
                         <p className="text-slate-400">
-                          Patient: &ldquo;Daant mein bahut tez dard hai, aaj slot milega?&rdquo;
+                          Patient: &ldquo;I have severe tooth pain—do you have an opening
+                          today?&rdquo;
                         </p>
                         <p className="text-emerald-400">
-                          AI: &ldquo;Dr. Sharma ka 5:30 PM emergency slot available hai. Main
-                          WhatsApp par location aur ₹500 refundable token link bhej rahi hoon.&rdquo;
+                          AI: &ldquo;Dr. Miller has a 4:30 PM emergency slot open. I&apos;ve sent
+                          a $50 refundable deposit link via SMS to lock your chair!&rdquo;
                         </p>
                       </>
                     ) : (
                       <>
                         <p className="text-emerald-400">
-                          AI: &ldquo;Hi Rahul, SmileCare Dental se reminder—aapke scaling checkup ko
-                          6 months ho gaye hain.&rdquo;
+                          AI: &ldquo;Hi Sarah, quick reminder from SmileCare Dental—you&apos;re due
+                          for your 6-month hygiene checkup.&rdquo;
                         </p>
                         <p className="text-slate-400">
-                          Patient: &ldquo;Saturday morning book kar do.&rdquo;
+                          Patient: &ldquo;Can we do Thursday at 11 AM?&rdquo;
                         </p>
                         <p className="text-emerald-400">
-                          AI: &ldquo;Done! Saturday 11:00 AM Practo par lock kar diya hai aur
-                          WhatsApp par confirmation bhej diya hai.&rdquo;
+                          AI: &ldquo;Locked in for Thursday at 11:00 AM in Dentrix. Calendar
+                          invite and clinic directions are on your phone!&rdquo;
                         </p>
                       </>
                     )}
@@ -525,7 +523,7 @@ export default function ZyntaxAILanding() {
                     Emergency Chair Closer
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    Pain triage, slot lock + WhatsApp deposit link
+                    Pain triage, slot lock + $50 SMS deposit link
                   </div>
                 </button>
 
@@ -542,7 +540,7 @@ export default function ZyntaxAILanding() {
                     Dead-Patient Reactivation
                   </div>
                   <div className="text-[11px] text-slate-400">
-                    6-month recall + Practo/Dentrix two-way sync
+                    6-month recall + Dentrix/Practo two-way sync
                   </div>
                 </button>
               </div>
@@ -587,7 +585,7 @@ export default function ZyntaxAILanding() {
                     required
                     value={demoPhone}
                     onChange={(e) => setDemoPhone(e.target.value)}
-                    placeholder="+91 9876543210 or +1 4155550199"
+                    placeholder="+1 415 555 0199"
                     className="w-full px-4 py-3 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
@@ -645,8 +643,8 @@ export default function ZyntaxAILanding() {
             Built Into Your Clinic&apos;s Daily Revenue Operations
           </h2>
           <p className="text-slate-400 mt-2 max-w-2xl mx-auto text-sm sm:text-base">
-            One unified AI brain across Voice, WhatsApp Business API, Instagram Ads, and your Dental
-            Practice Software.
+            One unified AI brain across Voice, SMS &amp; WhatsApp Business API, Instagram Ads, and
+            your Dental Practice Software.
           </p>
         </div>
 
@@ -655,16 +653,16 @@ export default function ZyntaxAILanding() {
             <Database className="w-6 h-6 text-emerald-400 mb-3" />
             <h3 className="text-base font-bold text-white mb-2">Two-Way Dental EHR Sync</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Native sync with Practo, Dentrix, Open Dental &amp; Tab32. Reads live chair slots and
+              Native sync with Dentrix, Open Dental, Tab32 &amp; Practo. Reads live chair slots and
               checks patient treatment history automatically.
             </p>
           </div>
 
           <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 hover:border-emerald-500/40 transition">
             <MessageSquare className="w-6 h-6 text-emerald-400 mb-3" />
-            <h3 className="text-base font-bold text-white mb-2">WhatsApp Business API</h3>
+            <h3 className="text-base font-bold text-white mb-2">SMS &amp; WhatsApp Deposit Flow</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Instantly sends clinic Google Maps pin, pre-visit instructions, Razorpay/Stripe deposit
+              Instantly sends clinic Google Maps pin, pre-visit instructions, Stripe/Razorpay deposit
               link &amp; 1-tap reschedule buttons.
             </p>
           </div>
@@ -682,46 +680,23 @@ export default function ZyntaxAILanding() {
             <RefreshCw className="w-6 h-6 text-emerald-400 mb-3" />
             <h3 className="text-base font-bold text-white mb-2">Omni-Channel Lead Capture</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Calls Meta/Instagram implant ad leads within 5 seconds of form fill and manages
+              Calls Meta/Instagram implant ad leads within 5 seconds of form fill and manages SMS,
               WhatsApp &amp; web inquiries in one brain.
             </p>
           </div>
         </div>
       </section>
 
-      {/* ROI Calculator Section */}
+      {/* ROI Calculator Section (Pure USD $) */}
       <section id="roi" className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
         <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-10">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                Revenue Calculator
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
-                Calculate Your Monthly Recovered Chair Revenue
-              </h2>
-            </div>
-
-            <div className="inline-flex bg-[#080d13] p-1 rounded-xl border border-slate-800 self-start">
-              <button
-                type="button"
-                onClick={() => setCurrency("INR")}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                  currency === "INR" ? "bg-emerald-500 text-black" : "text-slate-400"
-                }`}
-              >
-                ₹ INR
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrency("USD")}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                  currency === "USD" ? "bg-emerald-500 text-black" : "text-slate-400"
-                }`}
-              >
-                $ USD
-              </button>
-            </div>
+          <div className="mb-10">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+              Revenue Calculator
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+              Calculate Your Monthly Recovered Chair Revenue
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
@@ -745,7 +720,7 @@ export default function ZyntaxAILanding() {
                 <div className="flex justify-between text-xs sm:text-sm font-semibold mb-2">
                   <span className="text-slate-300">Dormant Patients Due for 6-Month Recall</span>
                   <span className="text-emerald-400">
-                    {deadPatientsCount.toLocaleString()} patients
+                    {deadPatientsCount.toLocaleString("en-US")} patients
                   </span>
                 </div>
                 <input
@@ -762,16 +737,12 @@ export default function ZyntaxAILanding() {
               <div>
                 <div className="flex justify-between text-xs sm:text-sm font-semibold mb-2">
                   <span className="text-slate-300">Avg. Patient Treatment Value</span>
-                  <span className="text-emerald-400">
-                    {currency === "USD"
-                      ? `$${avgTreatmentValue}`
-                      : `₹${(avgTreatmentValue * 35).toLocaleString("en-IN")}`}
-                  </span>
+                  <span className="text-emerald-400">${avgTreatmentValue}</span>
                 </div>
                 <input
                   type="range"
                   min={100}
-                  max={2000}
+                  max={2500}
                   step={50}
                   value={avgTreatmentValue}
                   onChange={(e) => setAvgTreatmentValue(Number(e.target.value))}
@@ -785,9 +756,7 @@ export default function ZyntaxAILanding() {
                 Projected Monthly Recovered Revenue
               </div>
               <div className="text-4xl sm:text-5xl font-extrabold text-emerald-400 my-3">
-                {currency === "USD"
-                  ? `$${totalRecoveredRevenue.toLocaleString("en-US")}`
-                  : `₹${totalRecoveredRevenue.toLocaleString("en-IN")}`}
+                ${totalRecoveredRevenue.toLocaleString("en-US")}
               </div>
               <p className="text-xs text-slate-400 mb-6">
                 ~{totalConfirmedChairs} extra confirmed chairs/mo ({monthlyInboundBookings} from
@@ -804,7 +773,7 @@ export default function ZyntaxAILanding() {
         </div>
       </section>
 
-      {/* Outcome-Based Pricing Section */}
+      {/* Outcome-Based Pricing Section (Pure USD $) */}
       <section
         id="pricing"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-slate-800/60"
@@ -826,7 +795,7 @@ export default function ZyntaxAILanding() {
                 Ideal for solo dental practices &amp; boutique clinics.
               </p>
               <div className="text-4xl font-extrabold text-white mb-6">
-                {currency === "USD" ? "$149" : "₹11,999"}
+                $149
                 <span className="text-sm font-normal text-slate-400"> /mo</span>
               </div>
               <ul className="space-y-3 text-sm text-slate-300 mb-8">
@@ -836,11 +805,11 @@ export default function ZyntaxAILanding() {
                 </li>
                 <li className="flex items-center space-x-2.5">
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Smart Lead Closer (24/7 Voice + WhatsApp)</span>
+                  <span>Smart Lead Closer (24/7 Voice + SMS/WhatsApp)</span>
                 </li>
                 <li className="flex items-center space-x-2.5">
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Google Calendar &amp; Practo Basic Sync</span>
+                  <span>Google Calendar &amp; Dentrix Basic Sync</span>
                 </li>
               </ul>
             </div>
@@ -862,7 +831,7 @@ export default function ZyntaxAILanding() {
                 Full deposit collection, recall automation &amp; EHR sync.
               </p>
               <div className="text-4xl font-extrabold text-white mb-6">
-                {currency === "USD" ? "$399" : "₹29,999"}
+                $399
                 <span className="text-sm font-normal text-slate-400"> /mo</span>
               </div>
               <ul className="space-y-3 text-sm text-slate-300 mb-8">
@@ -872,7 +841,7 @@ export default function ZyntaxAILanding() {
                 </li>
                 <li className="flex items-center space-x-2.5">
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>In-Call WhatsApp Deposit Links (Razorpay/Stripe)</span>
+                  <span>In-Call Deposit Links (Stripe &amp; Razorpay)</span>
                 </li>
                 <li className="flex items-center space-x-2.5">
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -899,7 +868,7 @@ export default function ZyntaxAILanding() {
                 For 5–100+ branch dental chains &amp; hospital networks.
               </p>
               <div className="text-4xl font-extrabold text-white mb-6">
-                {currency === "USD" ? "$2,499" : "₹1,99,000"}
+                $2,499
                 <span className="text-sm font-normal text-slate-400"> /mo</span>
               </div>
               <ul className="space-y-3 text-sm text-slate-300 mb-8">
@@ -909,7 +878,7 @@ export default function ZyntaxAILanding() {
                 </li>
                 <li className="flex items-center space-x-2.5">
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Omni-Channel AI (Voice + WhatsApp + IG + Web)</span>
+                  <span>Omni-Channel AI (Voice + SMS + WhatsApp + Web)</span>
                 </li>
                 <li className="flex items-center space-x-2.5">
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -998,7 +967,7 @@ export default function ZyntaxAILanding() {
         </div>
       </footer>
 
-      {/* Floating "Ask AI" Button & Drawer (Connected to /api/chat) */}
+      {/* Floating "Ask AI" Button & Drawer */}
       <div className="fixed bottom-5 right-5 z-50">
         {askAiOpen ? (
           <div className="w-80 sm:w-96 bg-[#0d141c] border border-emerald-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
@@ -1045,7 +1014,7 @@ export default function ZyntaxAILanding() {
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
                 disabled={aiLoading}
-                placeholder="Ask about Practo sync, deposits..."
+                placeholder="Ask about Dentrix sync, deposits..."
                 className="flex-1 bg-[#0d141c] border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none disabled:opacity-60"
               />
               <button
@@ -1103,7 +1072,7 @@ export default function ZyntaxAILanding() {
                   required
                   value={formState.name}
                   onChange={(e) => setFormState({ ...formState, name: e.target.value })}
-                  placeholder="Dr. Aarav Sharma"
+                  placeholder="Dr. Sarah Miller"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -1124,13 +1093,13 @@ export default function ZyntaxAILanding() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    WhatsApp Number
+                    Direct Phone
                   </label>
                   <input
                     type="tel"
                     value={formState.phone}
                     onChange={(e) => setFormState({ ...formState, phone: e.target.value })}
-                    placeholder="+91 98765 43210"
+                    placeholder="+1 415 555 0199"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
@@ -1145,7 +1114,7 @@ export default function ZyntaxAILanding() {
                   required
                   value={formState.message}
                   onChange={(e) => setFormState({ ...formState, message: e.target.value })}
-                  placeholder="2-chair dental clinic using Practo. Want to automate missed calls & WhatsApp booking deposits..."
+                  placeholder="4-chair dental practice using Dentrix. Looking to automate after-hours calls & booking deposits..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#080d13] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -1199,7 +1168,7 @@ export default function ZyntaxAILanding() {
                 <>
                   <p>
                     Welcome to Zyntax AI. By accessing or using our Autonomous Voice &amp;
-                    WhatsApp Revenue Infrastructure, you agree to comply with applicable telecom,
+                    Messaging Revenue Infrastructure, you agree to comply with applicable telecom,
                     healthcare communication, and patient consent regulations.
                   </p>
                   <p>
