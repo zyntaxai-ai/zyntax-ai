@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import {
   PhoneCall,
   CalendarCheck,
-  IndianRupee,
+  DollarSign,
   LogOut,
   RefreshCw,
   PieChart,
@@ -24,7 +24,7 @@ export default function CloserConsoleDashboard() {
   const [loading, setLoading] = useState(true);
   const [userEmail, setUserEmail] = useState<string>("");
 
-  // Closer Console Metrics initialized strictly to 0
+  // Closer Console Metrics initialized strictly to 0 (USD)
   const [stats, setStats] = useState({
     totalCallsHandled: 0,
     confirmedChairs: 0,
@@ -91,19 +91,19 @@ export default function CloserConsoleDashboard() {
     setStats({
       totalCallsHandled: 68,
       confirmedChairs: 42,
-      depositsCollected: 21000,
+      depositsCollected: 2100,
       pendingFollowups: 14,
     });
   };
 
-  // Circle / Donut Graph Calculations (Pure SVG - Zero external dependencies)
+  // Circle / Donut Graph Calculations (Pure SVG)
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
 
   const callsVal = stats.totalCallsHandled;
   const chairsVal = stats.confirmedChairs;
   const followupsVal = stats.pendingFollowups;
-  const depositUnits = Math.round(stats.depositsCollected / 500); // Scaled for ring proportion
+  const depositUnits = Math.round(stats.depositsCollected / 50); // $50 per deposit unit
 
   const totalUnits = callsVal + chairsVal + depositUnits + followupsVal;
 
@@ -173,7 +173,7 @@ export default function CloserConsoleDashboard() {
           <div>
             <h1 className="text-2xl font-bold text-white">Closer Console</h1>
             <p className="text-xs text-slate-400 mt-1">
-              Live clinic call telemetry, confirmed chair bookings &amp; deposit tracking
+              Live clinic call telemetry, confirmed chair bookings &amp; USD deposit tracking
             </p>
           </div>
 
@@ -196,7 +196,7 @@ export default function CloserConsoleDashboard() {
           </div>
         </div>
 
-        {/* 4 Metric Cards */}
+        {/* 4 Metric Cards (USD) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
           <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
@@ -217,10 +217,10 @@ export default function CloserConsoleDashboard() {
           <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Deposits Collected</span>
-              <IndianRupee className="w-4 h-4 text-amber-400" />
+              <DollarSign className="w-4 h-4 text-amber-400" />
             </div>
             <div className="text-3xl font-extrabold text-emerald-400">
-              ₹{stats.depositsCollected.toLocaleString("en-IN")}
+              ${stats.depositsCollected.toLocaleString("en-US")}
             </div>
           </div>
 
@@ -244,7 +244,7 @@ export default function CloserConsoleDashboard() {
                   <span>Revenue &amp; Call Conversion Ring</span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Visual breakdown of handled calls, booked chairs, deposits &amp; follow-ups
+                  Visual breakdown of handled calls, booked chairs, USD deposits &amp; follow-ups
                 </p>
               </div>
               <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
@@ -256,7 +256,6 @@ export default function CloserConsoleDashboard() {
               {/* SVG Donut Chart */}
               <div className="relative w-48 h-48 flex items-center justify-center shrink-0">
                 <svg className="w-48 h-48 -rotate-90" viewBox="0 0 180 180">
-                  {/* Base Background Circle */}
                   <circle
                     cx="90"
                     cy="90"
@@ -268,7 +267,6 @@ export default function CloserConsoleDashboard() {
 
                   {totalUnits > 0 && (
                     <>
-                      {/* Segment 1: Calls Handled (Cyan) */}
                       <circle
                         cx="90"
                         cy="90"
@@ -282,7 +280,6 @@ export default function CloserConsoleDashboard() {
                         className="transition-all duration-700"
                       />
 
-                      {/* Segment 2: Confirmed Chairs (Emerald) */}
                       <circle
                         cx="90"
                         cy="90"
@@ -296,7 +293,6 @@ export default function CloserConsoleDashboard() {
                         className="transition-all duration-700"
                       />
 
-                      {/* Segment 3: Deposits Collected (Amber) */}
                       <circle
                         cx="90"
                         cy="90"
@@ -310,7 +306,6 @@ export default function CloserConsoleDashboard() {
                         className="transition-all duration-700"
                       />
 
-                      {/* Segment 4: Pending Follow-ups (Violet) */}
                       <circle
                         cx="90"
                         cy="90"
@@ -327,7 +322,6 @@ export default function CloserConsoleDashboard() {
                   )}
                 </svg>
 
-                {/* Center Label Inside Circle */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className="text-2xl font-extrabold text-white">{conversionRate}%</span>
                   <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
@@ -354,7 +348,7 @@ export default function CloserConsoleDashboard() {
                   <span className="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b] shrink-0" />
                   <span className="text-slate-300 font-medium min-w-[115px]">Deposits Money</span>
                   <span className="font-bold text-amber-400">
-                    ₹{stats.depositsCollected.toLocaleString("en-IN")}
+                    ${stats.depositsCollected.toLocaleString("en-US")}
                   </span>
                 </div>
 
@@ -367,7 +361,7 @@ export default function CloserConsoleDashboard() {
             </div>
           </div>
 
-          {/* Right: Outcome Progress Bars */}
+          {/* Right: Outcome Progress Bars (USD) */}
           <div className="lg:col-span-5 bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
             <div>
               <h3 className="text-base font-bold text-white mb-1">Revenue Recovery Target</h3>
@@ -378,16 +372,16 @@ export default function CloserConsoleDashboard() {
               <div className="space-y-5">
                 <div>
                   <div className="flex justify-between text-xs font-semibold mb-1.5">
-                    <span className="text-slate-300">Deposit Goal (₹50,000)</span>
+                    <span className="text-slate-300">Deposit Goal ($5,000)</span>
                     <span className="text-amber-400">
-                      ₹{stats.depositsCollected.toLocaleString("en-IN")}
+                      ${stats.depositsCollected.toLocaleString("en-US")}
                     </span>
                   </div>
                   <div className="w-full h-2.5 bg-[#080d13] rounded-full overflow-hidden border border-slate-800">
                     <div
                       className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-700"
                       style={{
-                        width: `${Math.min(100, (stats.depositsCollected / 50000) * 100)}%`,
+                        width: `${Math.min(100, (stats.depositsCollected / 5000) * 100)}%`,
                       }}
                     />
                   </div>
