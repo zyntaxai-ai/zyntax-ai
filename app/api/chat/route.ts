@@ -8,79 +8,44 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Message is required" }, { status: 400 });
     }
 
-    const systemPrompt = `You are Zyntax AI's Dental Revenue Closer Assistant. Answer concisely in English or Hinglish. Explain how Zyntax AI answers clinic calls in 0.8s, syncs with Practo/Dentrix/Open Dental, sends WhatsApp location pins + Razorpay/Stripe booking deposit links to eliminate no-shows, and reactivates dormant patient databases. Outcome pricing starts at ₹11,999/mo ($149/mo) with a 7-day free pilot.`;
+    const systemPrompt = `You are Zyntax AI's Dental Revenue Closer Assistant. Reply naturally in the user's language (English or Hinglish). Keep answers crisp, helpful, and focused on how Zyntax AI helps dental clinics: 0.8s call pickup, two-way Practo/Dentrix/Google Calendar sync, instant WhatsApp clinic map pin + Razorpay/Stripe deposit link to eliminate no-shows, and 6-month patient recall automation. Plans start at ₹11,999/mo ($149/mo) with a 7-day free pilot.`;
 
-    // Option A: Agar aapke paas GEMINI_API_KEY hai
     const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [{ text: `${systemPrompt}\n\nUser Question: ${message}` }],
-              },
-            ],
-          }),
-        }
+    if (!geminiKey) {
+      return NextResponse.json(
+        { error: "Missing GEMINI_API_KEY in Environment Variables." },
+        { status: 500 }
       );
-
-      const data = await res.json();
-      if (!res.ok) {
-        return NextResponse.json(
-          { error: data?.error?.message || "Gemini API error" },
-          { status: 500 }
-        );
-      }
-
-      const reply =
-        data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        "Sorry, I couldn't generate a response right now.";
-      return NextResponse.json({ reply });
     }
 
-    // Option B: Agar aapke paas OPENAI_API_KEY hai
-    const openaiKey = process.env.OPENAI_API_KEY;
-    if (openaiKey) {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiKey}`,
+      {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${openaiKey}`,
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "gpt-4o-mini",
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: message },
+          contents: [
+            {
+              parts: [{ text: `${systemPrompt}\n\nUser: ${message}` }],
+            },
           ],
         }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        return NextResponse.json(
-          { error: data?.error?.message || "OpenAI API error" },
-          { status: 500 }
-        );
       }
+    );
 
-      const reply =
-        data?.choices?.[0]?.message?.content ||
-        "Sorry, I couldn't generate a response right now.";
-      return NextResponse.json({ reply });
+    const data = await response.json();
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: data?.error?.message || "Gemini API failed" },
+        { status: 500 }
+      );
     }
 
+    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    return NextResponse.json({ reply: reply || "No response generated." });
+  } catch (error: unknown) {
     return NextResponse.json(
-      { error: "No AI API key found. Add GEMINI_API_KEY or OPENAI_API_KEY in Vercel." },
-      { status: 500 }
-    );
-  } catch (err: unknown) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Server error" },
+      { error: error instanceof Error ? error.message : "Internal Server Error" },
       { status: 500 }
     );
   }
