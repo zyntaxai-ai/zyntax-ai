@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   ArrowRight,
   CheckCircle,
-  Globe,
   Play,
   Square,
   CreditCard,
@@ -25,13 +24,11 @@ import {
   MoreVertical,
 } from "lucide-react";
 
-// Initialize Supabase Client safely
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const supabase =
   supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
-// Unified Brand Logo Component (Used everywhere so logo never changes)
 function ZyntaxLogo({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <div className="flex items-center space-x-2.5 select-none">
@@ -43,7 +40,7 @@ function ZyntaxLogo({ size = "md" }: { size?: "sm" | "md" }) {
         <svg
           viewBox="0 0 24 24"
           fill="none"
-          className={`${size === "sm" ? "w-4 h-4" : "w-4.5 h-4.5"} text-black`}
+          className={`${size === "sm" ? "w-4 h-4" : "w-4 h-4"} text-black`}
           stroke="currentColor"
           strokeWidth="2.5"
           strokeLinecap="round"
@@ -64,7 +61,7 @@ function ZyntaxLogo({ size = "md" }: { size?: "sm" | "md" }) {
 }
 
 export default function ZyntaxAILanding() {
-  // Auth Session State (Fixes repeated login prompt)
+  // Auth Session State
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [authChecked, setAuthChecked] = useState<boolean>(false);
 
@@ -72,7 +69,7 @@ export default function ZyntaxAILanding() {
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Currency (Default INR for India, switchable inside pricing/calculator if needed)
+  // Currency & Voice Style State
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [voiceStyle, setVoiceStyle] = useState<"English" | "Hinglish">("Hinglish");
   const [selectedDemo, setSelectedDemo] = useState<"emergency" | "recall">("emergency");
@@ -91,13 +88,14 @@ export default function ZyntaxAILanding() {
   // FAQ Accordion State
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // Floating "Ask AI" Widget State
+  // Floating "Ask AI" Widget State (Connected to /api/chat)
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [aiInput, setAiInput] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
   const [aiMessages, setAiMessages] = useState<{ role: "user" | "ai"; text: string }[]>([
     {
       role: "ai",
-      text: "Hi! I'm Zyntax AI's Dental Revenue Assistant. Ask me how we sync with Practo/Dentrix, collect in-call deposits, or reactivate your old patient database!",
+      text: "Hi! I'm Zyntax AI's Dental Revenue Assistant. Ask me anything about Practo/Dentrix sync, WhatsApp booking deposits, or our 7-day free pilot!",
     },
   ]);
 
@@ -114,7 +112,7 @@ export default function ZyntaxAILanding() {
   const [submitting, setSubmitting] = useState(false);
   const [submitResult, setSubmitResult] = useState<{ success?: boolean; text?: string } | null>(null);
 
-  // Check active Supabase session on mount
+  // Verify Supabase Session on Mount
   useEffect(() => {
     if (!supabase) {
       setAuthChecked(true);
@@ -136,7 +134,7 @@ export default function ZyntaxAILanding() {
     };
   }, []);
 
-  // Close three-dot menu when clicking outside
+  // Close Three-Dot Menu on Outside Click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
@@ -147,7 +145,7 @@ export default function ZyntaxAILanding() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Trigger Live AI Call on User's Phone
+  // Trigger Live AI Demo Call
   const handleTriggerDemoCall = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!demoPhone || !consentChecked) return;
@@ -168,30 +166,44 @@ export default function ZyntaxAILanding() {
     }
   };
 
-  // Ask AI Quick Responder
-  const handleAskAiSubmit = (e: React.FormEvent) => {
+  // Real Gemini API Connection for "Ask AI"
+  const handleAskAiSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!aiInput.trim()) return;
+    if (!aiInput.trim() || aiLoading) return;
+
     const userQ = aiInput.trim();
     setAiMessages((prev) => [...prev, { role: "user", text: userQ }]);
     setAiInput("");
+    setAiLoading(true);
 
-    setTimeout(() => {
-      const lower = userQ.toLowerCase();
-      let reply =
-        "Zyntax AI connects to your clinic phone line in 5 minutes, answers calls 24/7 in English & Hinglish, books directly into Practo/Dentrix/Google Calendar, and sends a WhatsApp payment link to lock the appointment.";
-      if (lower.includes("price") || lower.includes("cost") || lower.includes("plan")) {
-        reply =
-          "We use outcome-based plans starting at ₹11,999/mo ($149/mo) for up to 150 confirmed patient bookings—no confusing per-minute meters. You can also test a 7-day free pilot first.";
-      } else if (lower.includes("whatsapp") || lower.includes("deposit")) {
-        reply =
-          "As soon as the AI locks a slot on the call, it triggers a WhatsApp message with your clinic Google Maps pin, Razorpay/Stripe deposit link, and 1-tap reschedule button.";
-      } else if (lower.includes("practo") || lower.includes("dentrix") || lower.includes("crm")) {
-        reply =
-          "Zyntax AI supports two-way sync with Practo, Dentrix, Open Dental, Tab32, and Google Calendar so chair availability updates in real time.";
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: userQ }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.reply) {
+        setAiMessages((prev) => [...prev, { role: "ai", text: data.reply }]);
+      } else {
+        setAiMessages((prev) => [
+          ...prev,
+          {
+            role: "ai",
+            text: `API Error: ${data.error || "Please check GEMINI_API_KEY in Vercel."}`,
+          },
+        ]);
       }
-      setAiMessages((prev) => [...prev, { role: "ai", text: reply }]);
-    }, 450);
+    } catch {
+      setAiMessages((prev) => [
+        ...prev,
+        { role: "ai", text: "Network error: Could not reach /api/chat." },
+      ]);
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   // Contact / Pilot Form Submit
@@ -265,7 +277,6 @@ export default function ZyntaxAILanding() {
               <ZyntaxLogo />
             </Link>
 
-            {/* Three-Dot Dropdown Button attached right next to Zyntax AI */}
             <div className="relative">
               <button
                 type="button"
@@ -315,7 +326,7 @@ export default function ZyntaxAILanding() {
             </span>
           </div>
 
-          {/* Right: Clean Dashboard Access (No US/India converter clutter) */}
+          {/* Right: Direct Dashboard / Login Action */}
           <div className="flex items-center space-x-3">
             {authChecked && (
               <Link
@@ -987,7 +998,7 @@ export default function ZyntaxAILanding() {
         </div>
       </footer>
 
-      {/* Floating "Ask AI" Button & Drawer */}
+      {/* Floating "Ask AI" Button & Drawer (Connected to /api/chat) */}
       <div className="fixed bottom-5 right-5 z-50">
         {askAiOpen ? (
           <div className="w-80 sm:w-96 bg-[#0d141c] border border-emerald-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
@@ -1018,6 +1029,11 @@ export default function ZyntaxAILanding() {
                   {msg.text}
                 </div>
               ))}
+              {aiLoading && (
+                <div className="p-3 rounded-xl bg-[#080d13] border border-slate-800 text-emerald-400 animate-pulse">
+                  Thinking...
+                </div>
+              )}
             </div>
 
             <form
@@ -1028,13 +1044,15 @@ export default function ZyntaxAILanding() {
                 type="text"
                 value={aiInput}
                 onChange={(e) => setAiInput(e.target.value)}
+                disabled={aiLoading}
                 placeholder="Ask about Practo sync, deposits..."
-                className="flex-1 bg-[#0d141c] border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                className="flex-1 bg-[#0d141c] border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none disabled:opacity-60"
               />
               <button
                 type="submit"
+                disabled={aiLoading}
                 aria-label="Send message"
-                className="p-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black transition"
+                className="p-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black transition"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>
