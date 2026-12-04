@@ -1,19 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { createClient } from "@supabase/supabase-js";
 import {
   Phone,
-  Calendar,
   ShieldCheck,
   ArrowRight,
   CheckCircle,
-  Zap,
   Globe,
-  Sparkles,
   Play,
   Square,
-  TrendingUp,
   CreditCard,
   MessageSquare,
   ChevronDown,
@@ -25,15 +22,60 @@ import {
   RefreshCw,
   Database,
   BrainCircuit,
+  MoreVertical,
 } from "lucide-react";
 
+// Initialize Supabase Client safely
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+const supabase =
+  supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+
+// Unified Brand Logo Component (Used everywhere so logo never changes)
+function ZyntaxLogo({ size = "md" }: { size?: "sm" | "md" }) {
+  return (
+    <div className="flex items-center space-x-2.5 select-none">
+      <div
+        className={`${
+          size === "sm" ? "w-7 h-7 rounded-lg" : "w-8 h-8 rounded-lg"
+        } bg-emerald-500 flex items-center justify-center shadow-md shadow-emerald-500/20`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          className={`${size === "sm" ? "w-4 h-4" : "w-4.5 h-4.5"} text-black`}
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 7h14L5 17h14" />
+        </svg>
+      </div>
+      <span
+        className={`${
+          size === "sm" ? "text-base" : "text-lg"
+        } font-extrabold tracking-tight text-white`}
+      >
+        Zyntax AI
+      </span>
+    </div>
+  );
+}
+
 export default function ZyntaxAILanding() {
-  // Currency & Voice Style State
-  const [currency, setCurrency] = useState<"USD" | "INR">("USD");
+  // Auth Session State (Fixes repeated login prompt)
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+
+  // Three-Dot Menu State next to Zyntax AI
+  const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Currency (Default INR for India, switchable inside pricing/calculator if needed)
+  const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [voiceStyle, setVoiceStyle] = useState<"English" | "Hinglish">("Hinglish");
   const [selectedDemo, setSelectedDemo] = useState<"emergency" | "recall">("emergency");
-
-  // Sample Audio / Transcript Preview State
   const [playingSample, setPlayingSample] = useState<"emergency" | "recall" | null>(null);
 
   // Live Demo Call Trigger State
@@ -59,8 +101,9 @@ export default function ZyntaxAILanding() {
     },
   ]);
 
-  // Pilot Modal State
+  // Contact / Pilot & Legal Modals State
   const [pilotModalOpen, setPilotModalOpen] = useState(false);
+  const [legalModal, setLegalModal] = useState<"terms" | "privacy" | null>(null);
   const [formState, setFormState] = useState({
     name: "",
     email: "",
@@ -70,6 +113,39 @@ export default function ZyntaxAILanding() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitResult, setSubmitResult] = useState<{ success?: boolean; text?: string } | null>(null);
+
+  // Check active Supabase session on mount
+  useEffect(() => {
+    if (!supabase) {
+      setAuthChecked(true);
+      return;
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      setIsLoggedIn(!!data.session);
+      setAuthChecked(true);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setIsLoggedIn(!!session);
+      setAuthChecked(true);
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Close three-dot menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   // Trigger Live AI Call on User's Phone
   const handleTriggerDemoCall = async (e: React.FormEvent) => {
@@ -106,7 +182,7 @@ export default function ZyntaxAILanding() {
         "Zyntax AI connects to your clinic phone line in 5 minutes, answers calls 24/7 in English & Hinglish, books directly into Practo/Dentrix/Google Calendar, and sends a WhatsApp payment link to lock the appointment.";
       if (lower.includes("price") || lower.includes("cost") || lower.includes("plan")) {
         reply =
-          "We use outcome-based plans starting at $149/mo (₹11,999/mo) for up to 150 confirmed patient bookings—no confusing per-minute meters. You can also test a 7-day free pilot first.";
+          "We use outcome-based plans starting at ₹11,999/mo ($149/mo) for up to 150 confirmed patient bookings—no confusing per-minute meters. You can also test a 7-day free pilot first.";
       } else if (lower.includes("whatsapp") || lower.includes("deposit")) {
         reply =
           "As soon as the AI locks a slot on the call, it triggers a WhatsApp message with your clinic Google Maps pin, Razorpay/Stripe deposit link, and 1-tap reschedule button.";
@@ -118,7 +194,7 @@ export default function ZyntaxAILanding() {
     }, 450);
   };
 
-  // Pilot Contact Form Submit
+  // Contact / Pilot Form Submit
   const handlePilotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -133,7 +209,7 @@ export default function ZyntaxAILanding() {
       if (res.ok) {
         setSubmitResult({
           success: true,
-          text: data.message || "Pilot request received! We will reach out shortly.",
+          text: data.message || "Message received! We will reach out shortly.",
         });
         setFormState({
           name: "",
@@ -152,7 +228,7 @@ export default function ZyntaxAILanding() {
     }
   };
 
-  // ROI Calculations (Inbound Missed Calls + Dead Patient Recalls)
+  // ROI Calculations
   const monthlyInboundBookings = Math.round(missedCallsPerWeek * 4 * 0.4);
   const monthlyRecallBookings = Math.round(deadPatientsCount * 0.04);
   const totalConfirmedChairs = monthlyInboundBookings + monthlyRecallBookings;
@@ -180,60 +256,86 @@ export default function ZyntaxAILanding() {
 
   return (
     <div className="min-h-screen bg-[#070b10] text-slate-100 font-sans selection:bg-emerald-500 selection:text-black">
-      {/* Sticky Header (Matches your exact Emerald/Dark UI) */}
+      {/* Sticky Header: Zyntax AI + Three-Dot Menu on Left, Direct Dashboard/Login on Right */}
       <header className="sticky top-0 z-40 backdrop-blur-md bg-[#070b10]/90 border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-emerald-400" />
+          {/* Left: Unified Logo + Three-Dot Navigation Menu */}
+          <div className="flex items-center space-x-2" ref={menuRef}>
+            <Link href="/" className="focus:outline-none">
+              <ZyntaxLogo />
+            </Link>
+
+            {/* Three-Dot Dropdown Button attached right next to Zyntax AI */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label="Open Zyntax AI Navigation Menu"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-[#0d141c] border border-transparent hover:border-slate-800 transition"
+              >
+                <MoreVertical className="w-5 h-5" />
+              </button>
+
+              {menuOpen && (
+                <div className="absolute left-0 mt-2 w-56 rounded-2xl bg-[#0d141c] border border-slate-800 shadow-2xl py-2 z-50">
+                  <a
+                    href="#integrations"
+                    onClick={() => setMenuOpen(false)}
+                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                  >
+                    Integrations
+                  </a>
+                  <a
+                    href="#roi"
+                    onClick={() => setMenuOpen(false)}
+                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                  >
+                    Revenue Calculator
+                  </a>
+                  <a
+                    href="#pricing"
+                    onClick={() => setMenuOpen(false)}
+                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                  >
+                    Outcome Pricing
+                  </a>
+                  <a
+                    href="#faq"
+                    onClick={() => setMenuOpen(false)}
+                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                  >
+                    FAQ
+                  </a>
+                </div>
+              )}
             </div>
-            <span className="text-lg font-bold tracking-tight text-white">Zyntax AI</span>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+
+            <span className="hidden sm:inline-block ml-2 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
               Enterprise v2.0
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center space-x-7 text-sm font-medium text-slate-400">
-            <a href="#integrations" className="hover:text-emerald-400 transition">
-              Integrations
-            </a>
-            <a href="#roi" className="hover:text-emerald-400 transition">
-              Revenue Calculator
-            </a>
-            <a href="#pricing" className="hover:text-emerald-400 transition">
-              Outcome Pricing
-            </a>
-            <a href="#faq" className="hover:text-emerald-400 transition">
-              FAQ
-            </a>
-          </nav>
-
+          {/* Right: Clean Dashboard Access (No US/India converter clutter) */}
           <div className="flex items-center space-x-3">
-            <button
-              onClick={() => setCurrency(currency === "USD" ? "INR" : "USD")}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-[#0d141c] border border-slate-800 hover:border-emerald-500/50 text-xs font-semibold text-slate-200 transition"
-            >
-              <Globe className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{currency === "USD" ? "$ USD" : "₹ INR"}</span>
-            </button>
-
-            <Link
-              href="/login"
-              className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm transition"
-            >
-              Dashboard
-            </Link>
+            {authChecked && (
+              <Link
+                href={isLoggedIn ? "/dashboard" : "/login"}
+                className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm transition shadow-md shadow-emerald-500/15"
+              >
+                {isLoggedIn ? "Open Dashboard" : "Dashboard Login"}
+              </Link>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Hero Section (Preserves your exact 2-column layout + Emerald highlights) */}
+      {/* Hero Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-20 lg:pt-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
-          {/* Left Column: Focused Dental Revenue Closer Copy */}
+          {/* Left Column */}
           <div className="lg:col-span-6 space-y-6">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-xs font-medium text-emerald-400">
-              <Sparkles className="w-3.5 h-3.5" />
+              <ShieldCheck className="w-3.5 h-3.5" />
               <span>Autonomous Dental Revenue Closer • HIPAA &amp; Practo Ready</span>
             </div>
 
@@ -249,7 +351,6 @@ export default function ZyntaxAILanding() {
               call.
             </p>
 
-            {/* Two Feature Cards (Single-Niche Dental Focus) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div className="bg-[#0d141c] border border-slate-800/90 rounded-2xl p-4">
                 <div className="flex items-center space-x-2 text-emerald-400 font-bold text-sm mb-1.5">
@@ -274,7 +375,6 @@ export default function ZyntaxAILanding() {
               </div>
             </div>
 
-            {/* Primary & Secondary CTAs */}
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
                 onClick={() => setPilotModalOpen(true)}
@@ -284,12 +384,12 @@ export default function ZyntaxAILanding() {
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <a
-                href="#pricing"
+              <Link
+                href={isLoggedIn ? "/dashboard" : "/login"}
                 className="px-6 py-3.5 rounded-xl bg-[#0d141c] border border-slate-800 hover:border-slate-700 text-white font-semibold text-sm transition"
               >
-                View Outcome Plans ({currency === "USD" ? "From $149/mo" : "From ₹11,999/mo"})
-              </a>
+                {isLoggedIn ? "Go to Closer Console" : "Login to Closer Console"}
+              </Link>
             </div>
 
             <p className="text-xs text-slate-500">
@@ -298,7 +398,7 @@ export default function ZyntaxAILanding() {
             </p>
           </div>
 
-          {/* Right Column: Interactive Sample & Live Call Card (Exact Dark Card Aesthetic) */}
+          {/* Right Column: Interactive Sample & Live Call Card */}
           <div className="lg:col-span-6">
             <div className="bg-[#0d141c] border border-slate-800/90 rounded-3xl p-6 sm:p-8 shadow-2xl">
               <div className="flex items-start justify-between mb-6">
@@ -318,7 +418,7 @@ export default function ZyntaxAILanding() {
               {/* Sample Call Preview Box */}
               <div className="bg-[#080d13] border border-slate-800/80 rounded-2xl p-4 mb-5">
                 <div className="text-xs font-semibold text-slate-300 mb-3 flex items-center justify-between">
-                  <span>🔊 Sample Call Preview (No Phone Needed)</span>
+                  <span>Sample Call Preview (No Phone Needed)</span>
                   {playingSample && (
                     <span className="text-emerald-400 animate-pulse text-[11px]">
                       Playing Transcript...
@@ -411,7 +511,7 @@ export default function ZyntaxAILanding() {
                   }`}
                 >
                   <div className="text-xs font-bold text-emerald-400 mb-1">
-                    🦷 Emergency Chair Closer
+                    Emergency Chair Closer
                   </div>
                   <div className="text-[11px] text-slate-400">
                     Pain triage, slot lock + WhatsApp deposit link
@@ -428,7 +528,7 @@ export default function ZyntaxAILanding() {
                   }`}
                 >
                   <div className="text-xs font-bold text-emerald-400 mb-1">
-                    🔄 Dead-Patient Reactivation
+                    Dead-Patient Reactivation
                   </div>
                   <div className="text-[11px] text-slate-400">
                     6-month recall + Practo/Dentrix two-way sync
@@ -521,14 +621,14 @@ export default function ZyntaxAILanding() {
         </div>
       </section>
 
-      {/* Deep Dental Workflow & Omni-Channel Integrations */}
+      {/* Integrations Section */}
       <section
         id="integrations"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-slate-800/60"
       >
         <div className="text-center mb-14">
           <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            DEEP WORKFLOW INTEGRATION • NOT JUST A VOICE BOT
+            DEEP WORKFLOW INTEGRATION
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-white mt-4">
             Built Into Your Clinic&apos;s Daily Revenue Operations
@@ -578,70 +678,39 @@ export default function ZyntaxAILanding() {
         </div>
       </section>
 
-      {/* Proven Dental Pilot Case Studies */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-800/60">
-        <div className="text-center mb-12">
-          <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            PROVEN DENTAL PILOT RESULTS
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-bold text-white mt-4">
-            Real Chair Revenue Recovered, Not Just Answered Calls
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 sm:p-8 hover:border-emerald-500/40 transition">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
-                Multi-Chair Clinic Case Study
-              </span>
-              <span className="text-sm font-bold text-emerald-400">+₹1.85 Lakhs / 30 Days</span>
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">
-              SmileCare Dental Cut No-Shows by 78% With WhatsApp Deposits
-            </h3>
-            <p className="text-sm text-slate-400 leading-relaxed mb-4">
-              Missed after-hours emergency calls were costing 12+ root canal and implant consults a
-              month. Zyntax AI answered in Hinglish &amp; English, locked Practo slots, and
-              collected ₹500 refundable deposits on the call.
-            </p>
-            <div className="pt-4 border-t border-slate-800/80 text-xs font-medium text-slate-300">
-              Result: 44 Confirmed High-Value Consultations Booked Autonomously
-            </div>
-          </div>
-
-          <div className="bg-[#0d141c] border border-slate-800/80 rounded-2xl p-6 sm:p-8 hover:border-emerald-500/40 transition">
-            <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
-                Dead-Patient Recall Case Study
-              </span>
-              <span className="text-sm font-bold text-emerald-400">39 Hygiene &amp; Aligner Visits</span>
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">
-              Apex Dental Studio Reactivated 1,400 Dormant Patient Records
-            </h3>
-            <p className="text-sm text-slate-400 leading-relaxed mb-4">
-              Instead of manual front-desk follow-ups, Apex synced their 6-month recall list. Zyntax
-              AI ran automated voice + WhatsApp outreach and filled 39 empty afternoon chair slots in
-              2 weeks.
-            </p>
-            <div className="pt-4 border-t border-slate-800/80 text-xs font-medium text-slate-300">
-              Result: 6 High-Ticket Clear Aligner Cases Closed
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ROI Calculator (Inbound Missed Calls + Dormant Patient Database) */}
+      {/* ROI Calculator Section */}
       <section id="roi" className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
         <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-10">
-          <div className="text-center mb-10">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              Clinic Revenue Leak Calculator
-            </span>
-            <h2 className="text-3xl font-bold text-white mt-2">
-              How Much Chair Revenue Are You Leaving on the Table?
-            </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-10">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                Revenue Calculator
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold text-white mt-1">
+                Calculate Your Monthly Recovered Chair Revenue
+              </h2>
+            </div>
+
+            <div className="inline-flex bg-[#080d13] p-1 rounded-xl border border-slate-800 self-start">
+              <button
+                type="button"
+                onClick={() => setCurrency("INR")}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                  currency === "INR" ? "bg-emerald-500 text-black" : "text-slate-400"
+                }`}
+              >
+                ₹ INR
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrency("USD")}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                  currency === "USD" ? "bg-emerald-500 text-black" : "text-slate-400"
+                }`}
+              >
+                $ USD
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
@@ -664,7 +733,9 @@ export default function ZyntaxAILanding() {
               <div>
                 <div className="flex justify-between text-xs sm:text-sm font-semibold mb-2">
                   <span className="text-slate-300">Dormant Patients Due for 6-Month Recall</span>
-                  <span className="text-emerald-400">{deadPatientsCount.toLocaleString()} patients</span>
+                  <span className="text-emerald-400">
+                    {deadPatientsCount.toLocaleString()} patients
+                  </span>
                 </div>
                 <input
                   type="range"
@@ -722,26 +793,21 @@ export default function ZyntaxAILanding() {
         </div>
       </section>
 
-      {/* Outcome-Based Pricing (Zero Per-Minute Meter) */}
+      {/* Outcome-Based Pricing Section */}
       <section
         id="pricing"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-slate-800/60"
       >
         <div className="text-center mb-14">
           <span className="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            OUTCOME-BASED PRICING • NO PER-MINUTE METERS
+            OUTCOME PRICING • NO PER-MINUTE METERS
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-white mt-4">
             Pay for Confirmed Chairs, Not Talk-Time Minutes
           </h2>
-          <p className="text-slate-400 mt-2 text-sm sm:text-base">
-            Every plan includes full English &amp; Hinglish voice, WhatsApp automation, and zero
-            overage surprises.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Single Clinic */}
           <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-8 flex flex-col justify-between">
             <div>
               <h3 className="text-xl font-bold text-white mb-1">Single Clinic Closer</h3>
@@ -765,21 +831,16 @@ export default function ZyntaxAILanding() {
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>Google Calendar &amp; Practo Basic Sync</span>
                 </li>
-                <li className="flex items-center space-x-2.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Instant Clinic Map Pin &amp; SMS/WhatsApp Alerts</span>
-                </li>
               </ul>
             </div>
             <Link
-              href="/billing"
+              href={isLoggedIn ? "/dashboard" : "/login"}
               className="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-center text-sm transition"
             >
               Start 7-Day Free Pilot
             </Link>
           </div>
 
-          {/* Multi-Chair Growth (Featured) */}
           <div className="bg-[#0d141c] border-2 border-emerald-500 rounded-3xl p-8 flex flex-col justify-between relative shadow-2xl shadow-emerald-500/10">
             <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 bg-emerald-500 text-black text-xs font-extrabold rounded-full">
               MOST POPULAR
@@ -810,21 +871,16 @@ export default function ZyntaxAILanding() {
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>Self-Learning Weekly Question Trainer</span>
                 </li>
-                <li className="flex items-center space-x-2.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Meta/Instagram Lead Ad Instant 5-Sec Callback</span>
-                </li>
               </ul>
             </div>
             <Link
-              href="/billing"
+              href={isLoggedIn ? "/dashboard" : "/login"}
               className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-center text-sm transition"
             >
               Launch Multi-Chair Pilot
             </Link>
           </div>
 
-          {/* Enterprise Dental Chain */}
           <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-8 flex flex-col justify-between">
             <div>
               <h3 className="text-xl font-bold text-white mb-1">Dental Chain &amp; Enterprise</h3>
@@ -847,10 +903,6 @@ export default function ZyntaxAILanding() {
                 <li className="flex items-center space-x-2.5">
                   <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
                   <span>HIPAA BAA, SOC2 &amp; Custom EHR APIs</span>
-                </li>
-                <li className="flex items-center space-x-2.5">
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Dedicated Forward-Deployed AI Engineer</span>
                 </li>
               </ul>
             </div>
@@ -897,28 +949,45 @@ export default function ZyntaxAILanding() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-800/80 py-10 px-4 text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-2">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            <span className="font-bold text-slate-300">Zyntax AI</span>
-            <span>• Autonomous Dental Revenue Infrastructure</span>
+      {/* Footer with Unified Logo + Contact, Terms & Privacy Links */}
+      <footer className="border-t border-slate-800/80 py-10 px-4 text-xs text-slate-400">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center space-x-3">
+            <ZyntaxLogo size="sm" />
+            <span className="text-slate-500">• Autonomous Dental Revenue Infrastructure</span>
           </div>
-          <div className="flex items-center space-x-6">
-            <span className="flex items-center space-x-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>HIPAA Ready</span>
-            </span>
-            <span className="flex items-center space-x-1">
+
+          <div className="flex flex-wrap items-center justify-center gap-6 font-medium">
+            <button
+              type="button"
+              onClick={() => setPilotModalOpen(true)}
+              className="hover:text-emerald-400 transition"
+            >
+              Contact
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal("terms")}
+              className="hover:text-emerald-400 transition"
+            >
+              Terms of Service
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal("privacy")}
+              className="hover:text-emerald-400 transition"
+            >
+              Privacy Policy
+            </button>
+            <span className="flex items-center space-x-1 text-slate-500">
               <Lock className="w-3.5 h-3.5 text-emerald-400" />
-              <span>GDPR &amp; SOC2 Encrypted</span>
+              <span>HIPAA &amp; GDPR Ready</span>
             </span>
           </div>
         </div>
       </footer>
 
-      {/* Bottom-Right Floating "Ask AI" Button & Drawer (Matches your screenshot) */}
+      {/* Floating "Ask AI" Button & Drawer */}
       <div className="fixed bottom-5 right-5 z-50">
         {askAiOpen ? (
           <div className="w-80 sm:w-96 bg-[#0d141c] border border-emerald-500/40 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
@@ -982,7 +1051,7 @@ export default function ZyntaxAILanding() {
         )}
       </div>
 
-      {/* 7-Day Free Pilot Modal */}
+      {/* Contact & 7-Day Free Pilot Modal */}
       {pilotModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#0d141c] border border-slate-800 rounded-3xl max-w-md w-full p-6 sm:p-8 relative shadow-2xl">
@@ -997,9 +1066,13 @@ export default function ZyntaxAILanding() {
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-2xl font-bold text-white mb-1">Activate 7-Day Dental Pilot</h3>
+            <div className="mb-4">
+              <ZyntaxLogo size="sm" />
+            </div>
+
+            <h3 className="text-xl font-bold text-white mb-1">Contact &amp; Activate Free Pilot</h3>
             <p className="text-xs text-slate-400 mb-6">
-              Connect your clinic number &amp; WhatsApp workflow—no card required today.
+              Reach out to our team or connect your clinic number—no card required today.
             </p>
 
             <form onSubmit={handlePilotSubmit} className="space-y-4">
@@ -1047,7 +1120,7 @@ export default function ZyntaxAILanding() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Clinic Setup &amp; Current Software *
+                  Message / Clinic Setup *
                 </label>
                 <textarea
                   rows={3}
@@ -1076,9 +1149,70 @@ export default function ZyntaxAILanding() {
                 disabled={submitting}
                 className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-bold text-sm transition"
               >
-                {submitting ? "Activating Pilot..." : "Start Free 7-Day Pilot"}
+                {submitting ? "Sending..." : "Submit Request"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Terms & Privacy Policy Modal */}
+      {legalModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#0d141c] border border-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 relative shadow-2xl">
+            <button
+              onClick={() => setLegalModal(null)}
+              aria-label="Close legal notice"
+              className="absolute top-5 right-5 text-slate-400 hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="mb-4">
+              <ZyntaxLogo size="sm" />
+            </div>
+
+            <h3 className="text-xl font-bold text-white mb-3">
+              {legalModal === "terms" ? "Terms of Service" : "Privacy Policy"}
+            </h3>
+
+            <div className="text-xs text-slate-300 space-y-3 leading-relaxed max-h-72 overflow-y-auto pr-1">
+              {legalModal === "terms" ? (
+                <>
+                  <p>
+                    Welcome to Zyntax AI. By accessing or using our Autonomous Voice &amp;
+                    WhatsApp Revenue Infrastructure, you agree to comply with applicable telecom,
+                    healthcare communication, and patient consent regulations.
+                  </p>
+                  <p>
+                    <strong>Pilot &amp; Billing:</strong> 7-day pilots carry zero upfront charges.
+                    Subscription billing begins only when you explicitly activate a paid plan inside
+                    your Zyntax AI Dashboard.
+                  </p>
+                  <p>
+                    <strong>Compliance:</strong> Clinics are responsible for ensuring patient
+                    consent when uploading dormant patient lists for automated recall outreach.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Zyntax AI is committed to protecting clinic and patient data. All voice streams,
+                    call transcripts, and EHR/calendar webhooks are encrypted in transit (TLS 1.3)
+                    and at rest (AES-256).
+                  </p>
+                  <p>
+                    <strong>Data Ownership:</strong> Your clinic retains 100% ownership of all
+                    patient contact lists, call logs, and appointment records. We never sell or
+                    share data with third-party advertisers.
+                  </p>
+                  <p>
+                    For data deletion or HIPAA BAA requests, contact us at{" "}
+                    <span className="text-emerald-400">zyntaxai@gmail.com</span>.
+                  </p>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
