@@ -79,6 +79,9 @@ export default function ZyntaxAILanding() {
   const [consentChecked, setConsentChecked] = useState(false);
   const [callStatus, setCallStatus] = useState<"idle" | "calling" | "sent">("idle");
 
+  // Checkout / Payment Loading State
+  const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+
   // Outcome-Focused ROI Calculator State (USD)
   const [missedCallsPerWeek, setMissedCallsPerWeek] = useState<number>(25);
   const [deadPatientsCount, setDeadPatientsCount] = useState<number>(800);
@@ -162,6 +165,29 @@ export default function ZyntaxAILanding() {
       setCallStatus("sent");
     } catch {
       setCallStatus("sent");
+    }
+  };
+
+  // Working Payment Checkout Handler
+  const handlePlanCheckout = async (planName: string, amountUsd: number) => {
+    setCheckoutLoading(planName);
+    try {
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: planName, amount: amountUsd, currency: "USD" }),
+      });
+      const data = await res.json();
+
+      if (res.ok && data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      window.location.href = `/billing?plan=${encodeURIComponent(planName)}&amount=${amountUsd}`;
+    } catch {
+      window.location.href = `/billing?plan=${encodeURIComponent(planName)}&amount=${amountUsd}`;
+    } finally {
+      setCheckoutLoading(null);
     }
   };
 
@@ -266,60 +292,75 @@ export default function ZyntaxAILanding() {
 
   return (
     <div className="min-h-screen bg-[#070b10] text-slate-100 font-sans selection:bg-emerald-500 selection:text-black">
-      {/* Sticky Header: Zyntax AI + Three-Dot Menu on Left, Direct Dashboard/Login on Right */}
+      {/* Sticky Header: Zyntax AI + Stylish Glassmorphic Three-Dot Menu on Left */}
       <header className="sticky top-0 z-40 backdrop-blur-md bg-[#070b10]/90 border-b border-slate-800/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Left: Unified Logo + Three-Dot Navigation Menu */}
-          <div className="flex items-center space-x-2" ref={menuRef}>
+          {/* Left: Unified Logo + Stylish Three-Dot Menu */}
+          <div className="flex items-center space-x-2.5">
             <Link href="/" className="focus:outline-none">
               <ZyntaxLogo />
             </Link>
 
-            <div className="relative">
+            <div className="relative" ref={menuRef}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
                 aria-label="Open Zyntax AI Navigation Menu"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-emerald-400 hover:bg-[#0d141c] border border-transparent hover:border-slate-800 transition"
+                className={`p-2 rounded-xl border transition-all duration-200 flex items-center justify-center ${
+                  menuOpen
+                    ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.25)]"
+                    : "bg-[#0d141c]/90 border-slate-800 text-slate-300 hover:border-emerald-500/40 hover:text-emerald-400 hover:shadow-[0_0_12px_rgba(16,185,129,0.15)]"
+                }`}
               >
-                <MoreVertical className="w-5 h-5" />
+                <MoreVertical className="w-4 h-4" />
               </button>
 
               {menuOpen && (
-                <div className="absolute left-0 mt-2 w-56 rounded-2xl bg-[#0d141c] border border-slate-800 shadow-2xl py-2 z-50">
+                <div className="absolute left-0 mt-2.5 w-60 rounded-2xl bg-[#0b1118]/95 backdrop-blur-xl border border-emerald-500/30 shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-1.5 z-50">
+                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400/80 border-b border-slate-800/80 mb-1">
+                    Explore Zyntax AI
+                  </div>
+
                   <a
                     href="#integrations"
                     onClick={() => setMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                    className="flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-500/15 hover:text-emerald-400 transition"
                   >
-                    Integrations
+                    <Database className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Integrations</span>
                   </a>
+
                   <a
                     href="#roi"
                     onClick={() => setMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                    className="flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-500/15 hover:text-emerald-400 transition"
                   >
-                    Revenue Calculator
+                    <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Revenue Calculator</span>
                   </a>
+
                   <a
                     href="#pricing"
                     onClick={() => setMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                    className="flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-500/15 hover:text-emerald-400 transition"
                   >
-                    Outcome Pricing
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Outcome Pricing</span>
                   </a>
+
                   <a
                     href="#faq"
                     onClick={() => setMenuOpen(false)}
-                    className="block px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-400 transition"
+                    className="flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-emerald-500/15 hover:text-emerald-400 transition"
                   >
-                    FAQ
+                    <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>FAQ</span>
                   </a>
                 </div>
               )}
             </div>
 
-            <span className="hidden sm:inline-block ml-2 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
+            <span className="hidden sm:inline-block ml-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-semibold">
               Enterprise v2.0
             </span>
           </div>
@@ -773,7 +814,7 @@ export default function ZyntaxAILanding() {
         </div>
       </section>
 
-      {/* Outcome-Based Pricing Section (Pure USD $) */}
+      {/* Outcome-Based Pricing Section ($349 / $599 / $2,499 with Working Payment Trigger) */}
       <section
         id="pricing"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 border-t border-slate-800/60"
@@ -788,6 +829,7 @@ export default function ZyntaxAILanding() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {/* Plan 1: $349 */}
           <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-8 flex flex-col justify-between">
             <div>
               <h3 className="text-xl font-bold text-white mb-1">Single Clinic Closer</h3>
@@ -795,7 +837,7 @@ export default function ZyntaxAILanding() {
                 Ideal for solo dental practices &amp; boutique clinics.
               </p>
               <div className="text-4xl font-extrabold text-white mb-6">
-                $149
+                $349
                 <span className="text-sm font-normal text-slate-400"> /mo</span>
               </div>
               <ul className="space-y-3 text-sm text-slate-300 mb-8">
@@ -813,14 +855,19 @@ export default function ZyntaxAILanding() {
                 </li>
               </ul>
             </div>
-            <Link
-              href={isLoggedIn ? "/dashboard" : "/login"}
-              className="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-center text-sm transition"
+            <button
+              type="button"
+              onClick={() => handlePlanCheckout("Single Clinic Closer", 349)}
+              disabled={checkoutLoading === "Single Clinic Closer"}
+              className="w-full py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-semibold text-center text-sm transition"
             >
-              Start 7-Day Free Pilot
-            </Link>
+              {checkoutLoading === "Single Clinic Closer"
+                ? "Connecting Checkout..."
+                : "Start 7-Day Free Pilot"}
+            </button>
           </div>
 
+          {/* Plan 2: $599 */}
           <div className="bg-[#0d141c] border-2 border-emerald-500 rounded-3xl p-8 flex flex-col justify-between relative shadow-2xl shadow-emerald-500/10">
             <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 bg-emerald-500 text-black text-xs font-extrabold rounded-full">
               MOST POPULAR
@@ -831,7 +878,7 @@ export default function ZyntaxAILanding() {
                 Full deposit collection, recall automation &amp; EHR sync.
               </p>
               <div className="text-4xl font-extrabold text-white mb-6">
-                $399
+                $599
                 <span className="text-sm font-normal text-slate-400"> /mo</span>
               </div>
               <ul className="space-y-3 text-sm text-slate-300 mb-8">
@@ -853,14 +900,19 @@ export default function ZyntaxAILanding() {
                 </li>
               </ul>
             </div>
-            <Link
-              href={isLoggedIn ? "/dashboard" : "/login"}
-              className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-center text-sm transition"
+            <button
+              type="button"
+              onClick={() => handlePlanCheckout("Multi-Chair Revenue Engine", 599)}
+              disabled={checkoutLoading === "Multi-Chair Revenue Engine"}
+              className="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-bold text-center text-sm transition"
             >
-              Launch Multi-Chair Pilot
-            </Link>
+              {checkoutLoading === "Multi-Chair Revenue Engine"
+                ? "Connecting Checkout..."
+                : "Launch Multi-Chair Pilot"}
+            </button>
           </div>
 
+          {/* Plan 3: $2,499 */}
           <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-8 flex flex-col justify-between">
             <div>
               <h3 className="text-xl font-bold text-white mb-1">Dental Chain &amp; Enterprise</h3>
