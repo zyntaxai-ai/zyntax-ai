@@ -1,126 +1,87 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 
-const rateLimitStore = new Map<string, number>();
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
-
-function cleanupExpiredLimits() {
-  const now = Date.now();
-  rateLimitStore.forEach((timestamp, key) => {
-    if (now - timestamp > TWENTY_FOUR_HOURS_MS) {
-      rateLimitStore.delete(key);
-    }
-  });
-}
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
 
 export async function POST(req: NextRequest) {
   try {
-    cleanupExpiredLimits();
+    const { phone, scenario, style } = await req.json();
 
-    const { phoneNumber, niche } = await req.json();
+    if (!phone) {
+      return NextResponse.json({ error: "Phone number is required" }, { status: 400 });
+    }
 
-    if (!phoneNumber || phoneNumber.trim().length < 8) {
+    const accountSid = process.env.TWILIO_ACCOUNT_SID;
+    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    const fromNumber = process.env.TWILIO_PHONE_NUMBER;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://zyntax-ai-seven.vercel.app";
+
+    if (!accountSid || !authToken || !fromNumber) {
       return NextResponse.json(
-        { error: "Please enter a valid phone number with country code (e.g., +1 512 555 0199)." },
-        { status: 400 }
+        { error: "Missing Twilio credentials in Vercel Environment Variables." },
+        { status: 500 }
       );
     }
 
-    const normalizedPhone = phoneNumber.replace(/[^\d+]/g, "");
-    const forwardedFor = req.headers.get("x-forwarded-for");
-    const clientIp = forwardedFor ? forwardedFor.split(",")[0].trim() : "unknown-ip";
+    // Voice script based on scenario & style
+    const script =
+      scenario === "recall"
+        ? style === "Hinglish"
+          ? "Namaste! Main Zyntax AI bol rahi hoon SmileCare Dental se. Aapke 6-month dental checkup ka reminder hai. Maine aapke phone par booking aur deposit link SMS kar diya hai. Dhanyavaad!"
+          : "Hello! This is Zyntax AI calling from SmileCare Dental regarding your 6-month hygiene checkup. I have just sent your priority chair booking link via text message. Thank you!"
+        : style === "Hinglish"
+        ? "Namaste! SmileCare Dental emergency desk se Zyntax AI bol rahi hoon. Dr. Miller ka 4:30 PM slot lock karne ke liye maine aapke phone par clinic map pin aur deposit link bhej diya hai."
+        : "Hello! This is Zyntax AI from SmileCare Dental. To lock your 4:30 PM emergency consultation chair, I have just texted your clinic map pin and refundable deposit link.";
 
-    const phoneKey = `phone:${normalizedPhone}`;
-    const ipKey = `ip:${clientIp}`;
-    const now = Date.now();
+    const twiml = `<Response><Say voice="Polly.Joanna">${script}</Say></Response>`;
 
-    const lastPhoneCall = rateLimitStore.get(phoneKey);
-    if (lastPhoneCall && now - lastPhoneCall < TWENTY_FOUR_HOURS_MS) {
-      return NextResponse.json(
-        {
-          error:
-            "Rate limit reached: Maximum 1 live demo call per phone number every 24 hours. Start your 7-Day Free Pilot for unlimited testing."
-        },
-        { status: 429 }
-      );
-    }
-
-    const lastIpCall = rateLimitStore.get(ipKey);
-    if (lastIpCall && now - lastIpCall < TWENTY_FOUR_HOURS_MS && clientIp !== "unknown-ip") {
-      return NextResponse.json(
-        {
-          error:
-            "Daily demo limit reached from this network. Create a free pilot account to run unlimited test calls."
-        },
-        { status: 429 }
-      );
-    }
-
-    rateLimitStore.set(phoneKey, now);
-    if (clientIp !== "unknown-ip") {
-      rateLimitStore.set(ipKey, now);
-    }
-
-    const selectedNiche = niche || "dental";
-    const scripts: Record<string, string> = {
-      dental:
-        "Hello! This is Aria, your Zyntax AI Dental Receptionist. I saw you requested a live demo. In a real clinic, I answer missed calls in under half a second, check emergency tooth pain urgency, and book directly into Dentrix or Google Calendar. Thanks for testing Zyntax AI!",
-      realestate:
-        "Hi there! This is Marcus from Zyntax AI Real Estate Desk. When a buyer calls about a listing and your team is busy, I qualify their pre-approval status and lock in property tours automatically. Thanks for testing Zyntax AI!",
-      consulting:
-        "Welcome! This is Nova from Zyntax AI Advisory Reception. I qualify inbound B2B leads, answer retainer questions, and book discovery calls straight onto your calendar. Thanks for testing Zyntax AI!"
-    };
-
-    const spokenText = scripts[selectedNiche] || scripts.dental;
-
-    if (
-      process.env.TWILIO_ACCOUNT_SID &&
-      process.env.TWILIO_AUTH_TOKEN &&
-      process.env.TWILIO_PHONE_NUMBER
-    ) {
-      const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Calls.json`;
-      const twiml = `<Response><Say voice="Polly.Joanna-Neural">${spokenText}</Say><Pause length="1"/><Say voice="Polly.Joanna-Neural">Check your SMS for your pilot setup link. Goodbye!</Say></Response>`;
-
-      const res = await fetch(twilioUrl, {
-        method: "POST",
-        headers: {
-          Authorization:
-            "Basic " +
-            Buffer.from(
-              `${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`
-            ).toString("base64"),
-          "Content-Type": "application/x-www-form-urlencoded"
-        },
-        body: new URLSearchParams({
-          To: normalizedPhone,
-          From: process.env.TWILIO_PHONE_NUMBER,
-          Twiml: twiml
-        })
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        rateLimitStore.delete(phoneKey);
-        return NextResponse.json(
-          { error: errData.message || "Twilio could not dial this number. Include country code (e.g. +1)." },
-          { status: 502 }
-        );
-      }
-
-      return NextResponse.json({
-        success: true,
-        mode: "live_twilio",
-        message: `Live 45-second AI call initiated to ${normalizedPhone}. Pick up your phone now!`
-      });
-    }
-
-    return NextResponse.json({
-      success: true,
-      mode: "simulation",
-      message: `Demo call queued for ${normalizedPhone} (${selectedNiche} agent). Add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN & TWILIO_PHONE_NUMBER in Vercel to dial real phones.`
+    const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`;
+    const params = new URLSearchParams({
+      To: phone,
+      From: fromNumber,
+      Twiml: twiml,
+      StatusCallback: `${appUrl}/api/call-status`,
+      StatusCallbackEvent: "completed",
+      StatusCallbackMethod: "POST",
     });
-  } catch {
+
+    const twilioRes = await fetch(twilioUrl, {
+      method: "POST",
+      headers: {
+        Authorization: "Basic " + Buffer.from(`${accountSid}:${authToken}`).toString("base64"),
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params.toString(),
+    });
+
+    const twilioData = await twilioRes.json();
+
+    if (!twilioRes.ok) {
+      return NextResponse.json(
+        { error: twilioData.message || "Twilio call failed" },
+        { status: 500 }
+      );
+    }
+
+    // Log call in Supabase so Closer Console updates live
+    await supabase.from("call_logs").insert({
+      phone,
+      scenario: scenario || "emergency",
+      style: style || "English",
+      status: "in-progress",
+      chair_booked: true,
+      deposit_amount: 50,
+      followup_pending: false,
+      call_sid: twilioData.sid,
+    });
+
+    return NextResponse.json({ success: true, sid: twilioData.sid });
+  } catch (err: unknown) {
     return NextResponse.json(
-      { error: "Failed to process demo call request." },
+      { error: err instanceof Error ? err.message : "Failed to trigger demo call" },
       { status: 500 }
     );
   }
