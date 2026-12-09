@@ -14,35 +14,34 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Phone number is required" }, { status: 400 });
     }
 
+    const cleanPhone = phone.trim().startsWith("+")
+      ? phone.trim().replace(/\s+/g, "")
+      : `+91${phone.trim().replace(/\s+/g, "")}`;
+
     const accountSid = process.env.TWILIO_ACCOUNT_SID;
     const authToken = process.env.TWILIO_AUTH_TOKEN;
     const fromNumber = process.env.TWILIO_PHONE_NUMBER;
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://zyntax-ai-seven.vercel.app";
+    const appUrl =
+      process.env.NEXT_PUBLIC_APP_URL || "https://zyntax-ai-seven.vercel.app";
 
     if (!accountSid || !authToken || !fromNumber) {
       return NextResponse.json(
-        { error: "Missing Twilio credentials in Vercel Environment Variables." },
+        { error: "Twilio credentials missing in Vercel Environment Variables." },
         { status: 500 }
       );
     }
 
-    // Voice script based on scenario & style
-    const script =
-      scenario === "recall"
-        ? style === "Hinglish"
-          ? "Namaste! Main Zyntax AI bol rahi hoon SmileCare Dental se. Aapke 6-month dental checkup ka reminder hai. Maine aapke phone par booking aur deposit link SMS kar diya hai. Dhanyavaad!"
-          : "Hello! This is Zyntax AI calling from SmileCare Dental regarding your 6-month hygiene checkup. I have just sent your priority chair booking link via text message. Thank you!"
-        : style === "Hinglish"
-        ? "Namaste! SmileCare Dental emergency desk se Zyntax AI bol rahi hoon. Dr. Miller ka 4:30 PM slot lock karne ke liye maine aapke phone par clinic map pin aur deposit link bhej diya hai."
-        : "Hello! This is Zyntax AI from SmileCare Dental. To lock your 4:30 PM emergency consultation chair, I have just texted your clinic map pin and refundable deposit link.";
-
-    const twiml = `<Response><Say voice="Polly.Joanna">${script}</Say></Response>`;
+    // Connects call directly to real-time conversational webhook
+    const voiceWebhookUrl = `${appUrl}/api/voice-agent?scenario=${encodeURIComponent(
+      scenario || "emergency"
+    )}&style=${encodeURIComponent(style || "English")}`;
 
     const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`;
     const params = new URLSearchParams({
-      To: phone,
+      To: cleanPhone,
       From: fromNumber,
-      Twiml: twiml,
+      Url: voiceWebhookUrl,
+      Method: "POST",
       StatusCallback: `${appUrl}/api/call-status`,
       StatusCallbackEvent: "completed",
       StatusCallbackMethod: "POST",
@@ -61,27 +60,26 @@ export async function POST(req: NextRequest) {
 
     if (!twilioRes.ok) {
       return NextResponse.json(
-        { error: twilioData.message || "Twilio call failed" },
+        { error: twilioData.message || "Twilio rejected outbound call." },
         { status: 500 }
       );
     }
 
-    // Log call in Supabase so Closer Console updates live
     await supabase.from("call_logs").insert({
-      phone,
+      phone: cleanPhone,
       scenario: scenario || "emergency",
       style: style || "English",
-      status: "in-progress",
-      chair_booked: true,
-      deposit_amount: 50,
-      followup_pending: false,
+      status: "ringing",
+      chair_booked: false,
+      deposit_amount: 0,
+      followup_pending: true,
       call_sid: twilioData.sid,
     });
 
     return NextResponse.json({ success: true, sid: twilioData.sid });
   } catch (err: unknown) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to trigger demo call" },
+      { error: err instanceof Error ? err.message : "Failed to initiate call" },
       { status: 500 }
     );
   }
