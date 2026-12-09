@@ -42,9 +42,9 @@ const PLANS = [
     subtitle: "For 5–100+ branch dental chains & hospital networks.",
     features: [
       "Unlimited Branch Routing & Chair Bookings",
-      "Omni-Channel AI (Voice + SMS + WhatsApp + Web)",
+      "Omni-Channel System (Voice + SMS + WhatsApp + Web)",
       "HIPAA BAA, SOC2 & Custom EHR APIs",
-      "Dedicated Forward-Deployed AI Engineer",
+      "Dedicated Forward-Deployed Engineer",
     ],
   },
 ];
@@ -70,7 +70,7 @@ function BillingContent() {
 
     setSelectedPlan(planName);
     setStatusMessage(
-      `7-Day Free Pilot activated for "${planName}" ($${price}/mo). Payment link checkout will open here once your gateway link is attached.`
+      `7-Day Free Pilot reserved for "${planName}" ($${price}/mo). Once you attach your Stripe/Razorpay payment link in PAYMENT_LINKS, clicking this button will open checkout directly.`
     );
   };
 
@@ -102,9 +102,9 @@ function BillingContent() {
           return (
             <div
               key={plan.name}
-              className={`bg-[#0d141c] rounded-3xl p-8 flex flex-col justify-between relative transition ${
+              className={`bg-[#0b1118] rounded-3xl p-8 flex flex-col justify-between relative transition ${
                 isSelected || plan.popular
-                  ? "border-2 border-emerald-500 shadow-2xl shadow-emerald-500/10"
+                  ? "border-2 border-emerald-500 shadow-2xl shadow-emerald-500/15"
                   : "border border-slate-800"
               }`}
             >
@@ -159,9 +159,8 @@ function BillingContent() {
 
 export default function UnifiedBillingPage() {
   return (
-    <div className="min-h-screen bg-[#070b10] text-slate-100 font-sans">
-      {/* Unified Header */}
-      <header className="border-b border-slate-800/80 bg-[#070b10]/95">
+    <div className="min-h-screen bg-[#05080c] text-slate-100 font-sans">
+      <header className="border-b border-slate-800/80 bg-[#05080c]/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
