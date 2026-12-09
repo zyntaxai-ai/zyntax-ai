@@ -11,7 +11,10 @@ import {
   LogOut,
   RefreshCw,
   PieChart,
-  Eye,
+  CreditCard,
+  Copy,
+  Check,
+  Radio,
 } from "lucide-react";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -36,6 +39,7 @@ export default function CloserConsoleDashboard() {
   const [loading, setLoading] = useState(true);
   const [userEmail, setUserEmail] = useState<string>("");
   const [recentLogs, setRecentLogs] = useState<CallLog[]>([]);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
 
   // Closer Console Metrics initialized strictly to 0 (USD)
   const [stats, setStats] = useState({
@@ -125,13 +129,11 @@ export default function CloserConsoleDashboard() {
     });
   };
 
-  const simulateSampleGraph = () => {
-    setStats({
-      totalCallsHandled: 68,
-      confirmedChairs: 42,
-      depositsCollected: 2100,
-      pendingFollowups: 14,
-    });
+  const copyWebhookUrl = () => {
+    const url = `${window.location.origin}/api/call-status`;
+    navigator.clipboard.writeText(url);
+    setCopiedWebhook(true);
+    setTimeout(() => setCopiedWebhook(false), 2000);
   };
 
   // Circle / Donut Graph Calculations (Pure SVG)
@@ -162,25 +164,25 @@ export default function CloserConsoleDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#070b10] text-slate-300 flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-[#05080c] text-slate-300 flex items-center justify-center text-sm">
         Loading Zyntax AI Closer Console...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#070b10] text-slate-100 font-sans">
-      {/* Unified Header with Exact Same Zyntax AI Logo */}
-      <header className="border-b border-slate-800/80 bg-[#070b10]/95">
+    <div className="min-h-screen bg-[#05080c] text-slate-100 font-sans">
+      {/* Unified Header */}
+      <header className="sticky top-0 z-30 backdrop-blur-xl border-b border-slate-800/80 bg-[#05080c]/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-md shadow-emerald-500/20">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
-                className="w-4.5 h-4.5 text-black"
+                className="w-4 h-4 text-black"
                 stroke="currentColor"
-                strokeWidth="2.5"
+                strokeWidth="2.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
@@ -190,13 +192,24 @@ export default function CloserConsoleDashboard() {
             <span className="text-lg font-extrabold tracking-tight text-white">Zyntax AI</span>
           </Link>
 
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-3">
             {userEmail && (
-              <span className="hidden sm:inline text-xs text-slate-400">{userEmail}</span>
+              <span className="hidden md:inline text-xs text-slate-400 bg-[#0b1118] border border-slate-800 px-3 py-1.5 rounded-lg">
+                {userEmail}
+              </span>
             )}
+
+            <Link
+              href="/billing"
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 hover:bg-emerald-500/25 text-xs font-bold text-emerald-400 transition"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Upgrade / Billing</span>
+            </Link>
+
             <button
               onClick={handleLogout}
-              className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-[#0d141c] border border-slate-800 hover:border-rose-500/40 text-xs font-semibold text-slate-300 hover:text-rose-400 transition"
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-[#0b1118] border border-slate-800 hover:border-rose-500/40 text-xs font-semibold text-slate-300 hover:text-rose-400 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Logout</span>
@@ -206,45 +219,37 @@ export default function CloserConsoleDashboard() {
       </header>
 
       {/* Main Closer Console */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-white">Closer Console</h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Live clinic call telemetry, confirmed chair bookings &amp; USD deposit tracking
-            </p>
+            <div className="inline-flex items-center space-x-1.5 text-[11px] font-semibold text-emerald-400 mb-1">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              <span>PIPELINE ACTIVE • 7-DAY FREE PILOT</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">Closer Console</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={fetchLiveTelemetry}
-              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#0d141c] border border-slate-800 hover:border-cyan-500/40 text-xs font-semibold text-cyan-400 transition"
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#0b1118] border border-slate-800 hover:border-cyan-500/40 text-xs font-semibold text-cyan-400 transition"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Sync Live Calls</span>
-            </button>
-
-            <button
-              onClick={simulateSampleGraph}
-              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-400 transition"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Preview Graph</span>
+              <span>Refresh Pipeline</span>
             </button>
 
             <button
               onClick={resetConsoleToZero}
-              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#0d141c] border border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 transition"
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-[#0b1118] border border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-slate-300 transition"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Reset Metrics (0)</span>
+              <span>Reset View (0)</span>
             </button>
           </div>
         </div>
 
-        {/* 4 Metric Cards (USD) */}
+        {/* 4 Clean Metric Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+          <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Calls Handled</span>
               <PhoneCall className="w-4 h-4 text-cyan-400" />
@@ -252,7 +257,7 @@ export default function CloserConsoleDashboard() {
             <div className="text-3xl font-extrabold text-white">{stats.totalCallsHandled}</div>
           </div>
 
-          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+          <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Confirmed Chairs</span>
               <CalendarCheck className="w-4 h-4 text-emerald-400" />
@@ -260,7 +265,7 @@ export default function CloserConsoleDashboard() {
             <div className="text-3xl font-extrabold text-white">{stats.confirmedChairs}</div>
           </div>
 
-          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+          <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Deposits Collected</span>
               <DollarSign className="w-4 h-4 text-amber-400" />
@@ -270,43 +275,43 @@ export default function CloserConsoleDashboard() {
             </div>
           </div>
 
-          <div className="bg-[#0d141c] border border-slate-800 rounded-2xl p-5">
+          <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
             <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
               <span>Pending Follow-Ups</span>
-              <RefreshCw className="w-4 h-4 text-violet-400" />
+              <RefreshCw className="w-4 h-4 text-purple-400" />
             </div>
             <div className="text-3xl font-extrabold text-white">{stats.pendingFollowups}</div>
           </div>
         </div>
 
-        {/* Interactive Circle / Donut Analytics Graph Section */}
+        {/* Circle Ring Graph + Pipeline Configuration */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
           {/* Left: Colourful Circle Ring Graph */}
-          <div className="lg:col-span-7 bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+          <div className="lg:col-span-7 bg-[#0b1118] border border-slate-800/90 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-white flex items-center space-x-2">
                   <PieChart className="w-4 h-4 text-emerald-400" />
-                  <span>Revenue &amp; Call Conversion Ring</span>
+                  <span>Conversion &amp; Deposit Ring</span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Visual breakdown of handled calls, booked chairs, USD deposits &amp; follow-ups
+                  Real-time distribution across calls, booked chairs &amp; USD deposits
                 </p>
               </div>
               <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
-                Live Telemetry
+                {conversionRate}% Chair Rate
               </span>
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-around gap-8 my-auto py-2">
-              <div className="relative w-48 h-48 flex items-center justify-center shrink-0">
-                <svg className="w-48 h-48 -rotate-90" viewBox="0 0 180 180">
+              <div className="relative w-44 h-44 flex items-center justify-center shrink-0">
+                <svg className="w-44 h-44 -rotate-90" viewBox="0 0 180 180">
                   <circle
                     cx="90"
                     cy="90"
                     r={radius}
                     fill="transparent"
-                    stroke="#1e293b"
+                    stroke="#16202e"
                     strokeWidth="16"
                   />
 
@@ -324,7 +329,6 @@ export default function CloserConsoleDashboard() {
                         strokeLinecap="round"
                         className="transition-all duration-700"
                       />
-
                       <circle
                         cx="90"
                         cy="90"
@@ -337,7 +341,6 @@ export default function CloserConsoleDashboard() {
                         strokeLinecap="round"
                         className="transition-all duration-700"
                       />
-
                       <circle
                         cx="90"
                         cy="90"
@@ -350,7 +353,6 @@ export default function CloserConsoleDashboard() {
                         strokeLinecap="round"
                         className="transition-all duration-700"
                       />
-
                       <circle
                         cx="90"
                         cy="90"
@@ -370,116 +372,122 @@ export default function CloserConsoleDashboard() {
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className="text-2xl font-extrabold text-white">{conversionRate}%</span>
                   <span className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Chair Rate
+                    Booked
                   </span>
                 </div>
               </div>
 
               {/* Colourful Legend Markers */}
-              <div className="w-full sm:w-auto space-y-3.5 text-xs">
-                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
-                  <span className="w-3 h-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] shrink-0" />
-                  <span className="text-slate-300 font-medium min-w-[115px]">Calls Handled</span>
+              <div className="w-full sm:w-auto space-y-3 text-xs">
+                <div className="flex items-center justify-between space-x-4 bg-[#070b10] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <div className="flex items-center space-x-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+                    <span className="text-slate-300 font-medium">Calls Handled</span>
+                  </div>
                   <span className="font-bold text-white">{stats.totalCallsHandled}</span>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981] shrink-0" />
-                  <span className="text-slate-300 font-medium min-w-[115px]">Confirmed Chairs</span>
+                <div className="flex items-center justify-between space-x-4 bg-[#070b10] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <div className="flex items-center space-x-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]" />
+                    <span className="text-slate-300 font-medium">Confirmed Chairs</span>
+                  </div>
                   <span className="font-bold text-emerald-400">{stats.confirmedChairs}</span>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
-                  <span className="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b] shrink-0" />
-                  <span className="text-slate-300 font-medium min-w-[115px]">Deposits Money</span>
+                <div className="flex items-center justify-between space-x-4 bg-[#070b10] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <div className="flex items-center space-x-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b]" />
+                    <span className="text-slate-300 font-medium">Deposits Money</span>
+                  </div>
                   <span className="font-bold text-amber-400">
                     ${stats.depositsCollected.toLocaleString("en-US")}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-start space-x-3 bg-[#080d13] border border-slate-800/80 px-4 py-2.5 rounded-xl">
-                  <span className="w-3 h-3 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7] shrink-0" />
-                  <span className="text-slate-300 font-medium min-w-[115px]">Pending Follow-Ups</span>
+                <div className="flex items-center justify-between space-x-4 bg-[#070b10] border border-slate-800/80 px-4 py-2.5 rounded-xl">
+                  <div className="flex items-center space-x-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-purple-500 shadow-[0_0_8px_#a855f7]" />
+                    <span className="text-slate-300 font-medium">Pending Follow-Ups</span>
+                  </div>
                   <span className="font-bold text-purple-400">{stats.pendingFollowups}</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right: Outcome Progress Bars (USD) */}
-          <div className="lg:col-span-5 bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
+          {/* Right: Clinic Pipeline & Webhook Status */}
+          <div className="lg:col-span-5 bg-[#0b1118] border border-slate-800/90 rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
             <div>
-              <h3 className="text-base font-bold text-white mb-1">Revenue Recovery Target</h3>
-              <p className="text-xs text-slate-400 mb-6">
-                Monthly deposit &amp; chair booking milestone tracker
+              <h3 className="text-base font-bold text-white mb-1">Clinic Pipeline Status</h3>
+              <p className="text-xs text-slate-400 mb-5">
+                Active voice, post-call SMS deposit &amp; billing routing
               </p>
 
-              <div className="space-y-5">
-                <div>
-                  <div className="flex justify-between text-xs font-semibold mb-1.5">
-                    <span className="text-slate-300">Deposit Goal ($5,000)</span>
-                    <span className="text-amber-400">
-                      ${stats.depositsCollected.toLocaleString("en-US")}
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 bg-[#080d13] rounded-full overflow-hidden border border-slate-800">
-                    <div
-                      className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-700"
-                      style={{
-                        width: `${Math.min(100, (stats.depositsCollected / 5000) * 100)}%`,
-                      }}
-                    />
-                  </div>
+              <div className="space-y-3 text-xs">
+                <div className="p-3.5 rounded-xl bg-[#070b10] border border-slate-800 flex items-center justify-between">
+                  <span className="text-slate-300 font-medium">Voice &amp; SMS Gateway</span>
+                  <span className="text-emerald-400 font-bold">● Connected</span>
                 </div>
 
-                <div>
-                  <div className="flex justify-between text-xs font-semibold mb-1.5">
-                    <span className="text-slate-300">Monthly Chair Quota (150)</span>
-                    <span className="text-emerald-400">{stats.confirmedChairs} / 150</span>
-                  </div>
-                  <div className="w-full h-2.5 bg-[#080d13] rounded-full overflow-hidden border border-slate-800">
-                    <div
-                      className="h-full bg-gradient-to-r from-cyan-400 to-emerald-500 transition-all duration-700"
-                      style={{
-                        width: `${Math.min(100, (stats.confirmedChairs / 150) * 100)}%`,
-                      }}
-                    />
-                  </div>
+                <div className="p-3.5 rounded-xl bg-[#070b10] border border-slate-800 flex items-center justify-between">
+                  <span className="text-slate-300 font-medium">In-Call Booking Deposit</span>
+                  <span className="text-amber-400 font-bold">$50.00 Refundable</span>
                 </div>
 
-                <div>
-                  <div className="flex justify-between text-xs font-semibold mb-1.5">
-                    <span className="text-slate-300">Inbound Call Resolution</span>
-                    <span className="text-cyan-400">{stats.totalCallsHandled} Calls</span>
-                  </div>
-                  <div className="w-full h-2.5 bg-[#080d13] rounded-full overflow-hidden border border-slate-800">
-                    <div
-                      className="h-full bg-cyan-400 transition-all duration-700"
-                      style={{
-                        width: `${Math.min(100, (stats.totalCallsHandled / 100) * 100)}%`,
-                      }}
-                    />
+                <div className="p-3.5 rounded-xl bg-[#070b10] border border-slate-800 flex items-center justify-between">
+                  <span className="text-slate-300 font-medium">Active Subscription Tier</span>
+                  <Link href="/billing" className="text-cyan-400 font-bold hover:underline">
+                    Select Plan ($349 / $599) →
+                  </Link>
+                </div>
+
+                <div className="pt-2">
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1.5">
+                    Post-Call Webhook URL
+                  </label>
+                  <div className="flex items-center space-x-2">
+                    <code className="flex-1 bg-[#070b10] border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-300 truncate">
+                      /api/call-status
+                    </code>
+                    <button
+                      type="button"
+                      onClick={copyWebhookUrl}
+                      className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white flex items-center space-x-1 transition"
+                    >
+                      {copiedWebhook ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-              <span>Supabase Telemetry Sync</span>
-              <span className="text-emerald-400 font-semibold">Auto-updates on live call</span>
+            <div className="mt-6 pt-4 border-t border-slate-800/80 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>Zeroed default state</span>
+              <span className="text-emerald-400 font-semibold">Live DB Sync Ready</span>
             </div>
           </div>
         </div>
 
-        {/* Live Call Logs Table (Shows 0 empty state until first call happens) */}
-        <div className="bg-[#0d141c] border border-slate-800 rounded-3xl p-6 sm:p-8">
-          <h3 className="text-base font-bold text-white mb-4">Recent AI Closer Call Logs</h3>
+        {/* Live Call Logs Table */}
+        <div className="bg-[#0b1118] border border-slate-800/90 rounded-3xl p-6 sm:p-8">
+          <h3 className="text-base font-bold text-white mb-4">Recent Closer Call Logs</h3>
           {recentLogs.length === 0 ? (
             <div className="py-8 text-center">
               <p className="text-sm font-semibold text-white mb-1">No Active Calls Yet (0)</p>
               <p className="text-xs text-slate-400">
-                Trigger a live demo call from the home page to see real-time call status and post-call
-                SMS logs here.
+                Trigger a test call from the home page to see live call status, chair lock, and
+                post-call SMS logs here.
               </p>
             </div>
           ) : (
