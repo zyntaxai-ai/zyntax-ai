@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { Lock, Mail, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -22,7 +22,8 @@ function AuthFormContent() {
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  const nextPath = searchParams.get("next") || "/dashboard";
 
   useEffect(() => {
     if (searchParams.get("mode") === "signup") {
@@ -30,7 +31,6 @@ function AuthFormContent() {
     }
   }, [searchParams]);
 
-  // Immediately redirect if user already has an active session
   useEffect(() => {
     if (!supabase) {
       setCheckingSession(false);
@@ -39,7 +39,7 @@ function AuthFormContent() {
 
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) {
-        router.replace("/dashboard");
+        router.replace(nextPath);
       } else {
         setCheckingSession(false);
       }
@@ -47,14 +47,14 @@ function AuthFormContent() {
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session) {
-        router.replace("/dashboard");
+        router.replace(nextPath);
       }
     });
 
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [router]);
+  }, [router, nextPath]);
 
   const handleGoogleSignIn = async () => {
     if (!supabase) {
@@ -66,7 +66,7 @@ function AuthFormContent() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/dashboard`,
+        redirectTo: `${window.location.origin}${nextPath}`,
       },
     });
     if (error) {
@@ -84,7 +84,6 @@ function AuthFormContent() {
 
     setLoading(true);
     setErrorMsg(null);
-    setInfoMsg(null);
 
     try {
       if (isSignUp) {
@@ -93,21 +92,29 @@ function AuthFormContent() {
           password,
           options: {
             data: { clinic_name: clinicName.trim() },
-            emailRedirectTo: `${window.location.origin}/dashboard`,
           },
         });
 
         if (error) {
           setErrorMsg(error.message);
         } else if (data.session) {
-          // Auto-logged in immediately -> go straight to dashboard
-          router.replace("/dashboard");
+          router.replace(nextPath);
           return;
         } else {
-          setInfoMsg(
-            "Verification link sent to your email. Click it once to enter your Closer Console."
-          );
-          setIsSignUp(false);
+          // Fallback immediate sign-in if session wasn't returned
+          const { data: signInData, error: signInError } =
+            await supabase.auth.signInWithPassword({
+              email: email.trim(),
+              password,
+            });
+          if (signInError) {
+            setErrorMsg(
+              "Please disable 'Confirm email' in Supabase Auth settings so accounts activate instantly."
+            );
+          } else if (signInData.session) {
+            router.replace(nextPath);
+            return;
+          }
         }
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -118,12 +125,12 @@ function AuthFormContent() {
         if (error) {
           setErrorMsg(error.message);
         } else if (data.session) {
-          router.replace("/dashboard");
+          router.replace(nextPath);
           return;
         }
       }
     } catch {
-      setErrorMsg("Unable to sign in right now. Please try again.");
+      setErrorMsg("Unable to complete authentication. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -167,7 +174,7 @@ function AuthFormContent() {
         </Link>
       </div>
 
-      {/* Centered Clean Auth Card */}
+      {/* Centered Auth Card */}
       <div className="max-w-md w-full mx-auto my-auto relative z-10">
         <div className="bg-[#0b1118]/95 backdrop-blur-xl border border-slate-800/90 rounded-3xl p-7 sm:p-9 shadow-[0_24px_70px_rgba(0,0,0,0.8)]">
           <div className="mb-6">
@@ -176,12 +183,11 @@ function AuthFormContent() {
             </h1>
             <p className="text-xs text-slate-400 mt-1.5">
               {isSignUp
-                ? "Set up your practice dashboard and start your 7-day free pilot."
+                ? "Instant access to your Closer Console—no email verification delay."
                 : "Access your call logs, chair bookings, and billing settings."}
             </p>
           </div>
 
-          {/* Google Continue Button */}
           <button
             type="button"
             onClick={handleGoogleSignIn}
@@ -228,7 +234,7 @@ function AuthFormContent() {
                   required
                   value={clinicName}
                   onChange={(e) => setClinicName(e.target.value)}
-                  placeholder="SmileCare Dental Studio"
+                  placeholder="Oakridge Dental Studio"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -273,13 +279,6 @@ function AuthFormContent() {
               </div>
             )}
 
-            {infoMsg && (
-              <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-medium flex items-start space-x-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{infoMsg}</span>
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={loading}
@@ -289,7 +288,7 @@ function AuthFormContent() {
                 {loading
                   ? "Please wait..."
                   : isSignUp
-                  ? "Create Clinic Account"
+                  ? "Create Account & Enter Console"
                   : "Sign In to Console"}
               </span>
               <ArrowRight className="w-4 h-4" />
@@ -330,10 +329,9 @@ function AuthFormContent() {
         </div>
       </div>
 
-      {/* Bottom Trust Note */}
       <div className="text-center text-[11px] text-slate-500 flex items-center justify-center space-x-1.5 relative z-10">
         <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-        <span>256-bit encrypted session • SOC2 &amp; HIPAA compliant workspace</span>
+        <span>256-bit encrypted session • Instant workspace activation</span>
       </div>
     </div>
   );
