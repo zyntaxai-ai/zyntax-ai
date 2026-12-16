@@ -1,0 +1,104 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+import { verifyTwilioWebhook } from "@/lib/twilio-security";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
+
+export async function POST(req: NextRequest) {
+  const formData = await req.formData();
+
+  // Reject any request not cryptographically signed by Twilio
+  const isValidTwilio = await verifyTwilioWebhook(req, formData);
+  if (!isValidTwilio) {
+    return new NextResponse("Forbidden: Invalid Twilio Signature", { status: 403 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const scenario = searchParams.get("scenario") || "emergency";
+  const style = searchParams.get("style") || "English";
+  const appUrl = (
+    process.env.NEXT_PUBLIC_APP_URL || "https://zyntax-ai-seven.vercel.app"
+  ).replace(/\/$/, "");
+
+  const speechResult = formData.get("SpeechResult") as string | null;
+  const callSid = formData.get("CallSid") as string | null;
+
+  if (!speechResult) {
+    const greeting =
+      style === "Spanish"
+        ? "Hola, gracias por llamar a Oakridge Dental con Zyntax AI. Esta llamada puede ser grabada. ¿En qué horario le gustaría agendar su cita dental?"
+        : "Hi! This is Zyntax AI calling from Oakridge Dental. This automated call may be recorded. What day and time would you like to schedule your dental visit?";
+
+    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Gather input="speech" action="${appUrl}/api/voice-agent?scenario=${encodeURIComponent(
+      scenario
+    )}&amp;style=${encodeURIComponent(style)}" method="POST" speechTimeout="auto">
+    <Say voice="Polly.Joanna">${greeting}</Say>
+  </Gather>
+  <Say voice="Polly.Joanna">I did not catch that. Please visit our website or call back anytime. Goodbye!</Say>
+</Response>`;
+
+    return new NextResponse(twiml, { headers: { "Content-Type": "text/xml" } });
+  }
+
+  let aiReply =
+    "Got it. I have noted your preferred appointment time and sent a confirmation summary to your phone. Thank you for calling Oakridge Dental!";
+
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey) {
+    try {
+      const gemRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `You are a dental front-desk voice receptionist. Reply in 2 short spoken sentences in ${style}. Confirm the requested appointment slot without giving any medical diagnosis. Caller said: "${speechResult.slice(
+                      0,
+                      300
+                    )}"`,
+                  },
+                ],
+              },
+            ],
+          }),
+        }
+      );
+      const gemData = await gemRes.json();
+      const text = gemData?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) {
+        aiReply = text.replace(/[<>&"']/g, "");
+      }
+    } catch {
+      // Uses safe default reply if Gemini times out
+    }
+  }
+
+  if (callSid) {
+    await supabase
+      .from("call_logs")
+      .update({
+        status: "booked",
+        chair_booked: true,
+        transcript: speechResult.slice(0, 1000),
+        ai_summary: aiReply,
+      })
+      .eq("call_sid", callSid);
+  }
+
+  const responseTwiml = `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Say voice="Polly.Joanna">${aiReply}</Say>
+  <Hangup/>
+</Response>`;
+
+  return new NextResponse(responseTwiml, { headers: { "Content-Type": "text/xml" } });
+}
