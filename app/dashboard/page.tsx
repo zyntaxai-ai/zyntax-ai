@@ -65,16 +65,24 @@ export default function ZyntaxCommandCenter() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [orgName, setOrgName] = useState("Zyntax Workspace");
   const [industry, setIndustry] = useState<"dental" | "real_estate">("dental");
+  const [isApproved, setIsApproved] = useState(true);
   const [activeNav, setActiveNav] = useState<SidebarSection>("overview");
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Sample Preview Toggle (Clearly labeled for live client demos when DB is empty)
+  // Sample Preview Toggle (Clearly labeled for live client demos)
   const [previewSampleMode, setPreviewSampleMode] = useState(false);
 
-  // Top AI Command Bar State (AiVARE style)
+  // Top AI Command Bar State
   const [commandInput, setCommandInput] = useState("");
   const [commandReply, setCommandReply] = useState<string | null>(null);
   const [commandLoading, setCommandLoading] = useState(false);
+
+  // Custom Advance Deposit Control State (Merged from Step 4)
+  const [depositEnabled, setDepositEnabled] = useState(true);
+  const [depositAmount, setDepositAmount] = useState("50");
+  const [depositVisitTypes, setDepositVisitTypes] = useState(
+    "Implants, Cosmetic Consults, Site Visits"
+  );
 
   // Real Database States
   const [calls, setCalls] = useState<any[]>([]);
@@ -141,12 +149,29 @@ export default function ZyntaxCommandCenter() {
     );
   };
 
+  const handleSaveDepositSettings = async () => {
+    if (!supabase || !orgId) return;
+    const { error } = await supabase
+      .from("organizations")
+      .update({
+        deposit_enabled: depositEnabled,
+        deposit_amount_usd: Number(depositAmount || 0),
+        deposit_visit_types: depositVisitTypes,
+      })
+      .eq("id", orgId);
+
+    if (error) notify("error", error.message);
+    else notify("success", `Advance deposit updated to $${depositAmount || 0}.`);
+  };
+
   const bootstrapWorkspace = useCallback(async (userId: string, email: string) => {
-    if (!supabase) return;
+    if (!supabase) return null;
 
     const { data: membership } = await supabase
       .from("organization_members")
-      .select("organization_id, organizations(name, industry)")
+      .select(
+        "organization_id, organizations(name, industry, is_approved, deposit_enabled, deposit_amount_usd, deposit_visit_types)"
+      )
       .eq("user_id", userId)
       .limit(1)
       .maybeSingle();
@@ -157,7 +182,7 @@ export default function ZyntaxCommandCenter() {
       const defaultName = email.split("@")[0] + " Workspace";
       const { data: createdOrg } = await supabase
         .from("organizations")
-        .insert({ name: defaultName, industry: "dental" })
+        .insert({ name: defaultName, industry: "dental", is_approved: false })
         .select()
         .single();
 
@@ -171,11 +196,18 @@ export default function ZyntaxCommandCenter() {
         await supabase.from("ai_agent_configs").insert({ organization_id: createdOrg.id });
         setOrgName(createdOrg.name);
         setIndustry(createdOrg.industry);
+        setIsApproved(Boolean(createdOrg.is_approved));
       }
     } else {
       const orgData = (membership as any)?.organizations;
       if (orgData?.name) setOrgName(orgData.name);
       if (orgData?.industry) setIndustry(orgData.industry);
+      if (typeof orgData?.is_approved === "boolean") setIsApproved(orgData.is_approved);
+      if (typeof orgData?.deposit_enabled === "boolean") setDepositEnabled(orgData.deposit_enabled);
+      if (orgData?.deposit_amount_usd !== undefined) {
+        setDepositAmount(String(orgData.deposit_amount_usd));
+      }
+      if (orgData?.deposit_visit_types) setDepositVisitTypes(orgData.deposit_visit_types);
     }
 
     setOrgId(currentOrgId);
@@ -239,7 +271,7 @@ export default function ZyntaxCommandCenter() {
         setIntegrationStatuses(intData.integrations || []);
       }
     } catch {
-      // Handled gracefully
+      // Ignore if endpoint is not yet deployed
     }
   }, []);
 
@@ -275,7 +307,6 @@ export default function ZyntaxCommandCenter() {
     };
   }, [router, bootstrapWorkspace, loadWorkspaceData]);
 
-  // Top AI Command Bar Execution
   const runCommandPrompt = async (promptText: string) => {
     if (!promptText.trim() || commandLoading) return;
     setCommandInput(promptText);
@@ -413,7 +444,6 @@ export default function ZyntaxCommandCenter() {
     router.replace("/login");
   };
 
-  // Real Metrics vs. Labeled Sample Preview Metrics
   const displayMetrics = previewSampleMode
     ? {
         totalCalls: 42,
@@ -489,10 +519,9 @@ export default function ZyntaxCommandCenter() {
 
   return (
     <div className="min-h-screen bg-[#05080c] text-slate-100 flex flex-col lg:flex-row font-sans selection:bg-emerald-500 selection:text-black">
-      {/* Left Sidebar (AiVARE + AI EVE Dark Command Navigation) */}
+      {/* Left Sidebar */}
       <aside className="w-full lg:w-64 bg-[#070b11] border-b lg:border-b-0 lg:border-r border-slate-800/80 flex flex-col justify-between shrink-0">
         <div>
-          {/* Brand Logo */}
           <div className="h-16 px-5 border-b border-slate-800/80 flex items-center justify-between">
             <Link href="/" className="flex items-center space-x-2.5">
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
@@ -517,7 +546,6 @@ export default function ZyntaxCommandCenter() {
             </span>
           </div>
 
-          {/* Dedicated Dental vs. Realtor Workspace Switcher */}
           <div className="p-3 border-b border-slate-800/70">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 px-1">
               Active Vertical Mode
@@ -550,7 +578,6 @@ export default function ZyntaxCommandCenter() {
             </div>
           </div>
 
-          {/* Navigation Links */}
           <nav className="p-3 space-y-1 overflow-x-auto flex lg:block">
             {navItems.map((item) => (
               <button
@@ -559,7 +586,7 @@ export default function ZyntaxCommandCenter() {
                 onClick={() => setActiveNav(item.id)}
                 className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
                   activeNav === item.id
-                    ? "bg-gradient-to-r from-emerald-500/20 to-cyan-500/10 text-emerald-300 border border-emerald-500/35 shadow-[0_0_20px_rgba(16,185,129,0.1)]"
+                    ? "bg-gradient-to-r from-emerald-500/20 to-cyan-500/10 text-emerald-300 border border-emerald-500/35"
                     : "text-slate-400 hover:text-white hover:bg-[#0d141c]"
                 }`}
               >
@@ -570,7 +597,6 @@ export default function ZyntaxCommandCenter() {
           </nav>
         </div>
 
-        {/* Bottom Profile & Logout */}
         <div className="p-4 border-t border-slate-800/80 hidden lg:block space-y-3">
           <div className="bg-[#0b1118] border border-slate-800 rounded-xl p-3">
             <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
@@ -589,12 +615,8 @@ export default function ZyntaxCommandCenter() {
         </div>
       </aside>
 
-      {/* Main Command Center Canvas */}
+      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 relative">
-        {/* Ambient Glow */}
-        <div className="pointer-events-none absolute top-0 right-1/4 w-96 h-96 bg-emerald-500/5 rounded-full blur-[130px]" />
-
-        {/* Top Header */}
         <header className="h-16 px-6 border-b border-slate-800/80 bg-[#05080c]/90 backdrop-blur-xl flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center space-x-3">
             <span className="text-xs font-bold uppercase tracking-widest text-emerald-400">
@@ -605,7 +627,6 @@ export default function ZyntaxCommandCenter() {
           </div>
 
           <div className="flex items-center space-x-2.5">
-            {/* Clearly Labeled Sample Layout Preview Toggle */}
             <button
               type="button"
               onClick={() => setPreviewSampleMode((prev) => !prev)}
@@ -637,24 +658,13 @@ export default function ZyntaxCommandCenter() {
           </div>
         </header>
 
-        {/* Demo Mode Warning Banner (Ensures 100% transparency) */}
-        {previewSampleMode && (
-          <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between">
-            <span>
-              <strong>Sample Demo View Active:</strong> Showing example metrics for presentation.
-              Toggle off to view your live Supabase database records (`0` until calls arrive).
-            </span>
-            <button
-              type="button"
-              onClick={() => setPreviewSampleMode(false)}
-              className="underline font-bold ml-4 shrink-0"
-            >
-              Switch to Live DB
-            </button>
+        {!isApproved && (
+          <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs">
+            <strong>Pending Admin Approval:</strong> Your account is verified, awaiting approval from
+            the Zyntax AI Admin Panel before live calls are enabled.
           </div>
         )}
 
-        {/* Toast Alert */}
         {toast && (
           <div
             className={`mx-6 mt-4 p-3 rounded-xl text-xs font-semibold flex items-center space-x-2 ${
@@ -672,12 +682,10 @@ export default function ZyntaxCommandCenter() {
           </div>
         )}
 
-        {/* Main Workspace Content */}
         <main className="p-6 space-y-6 max-w-7xl w-full">
-          {/* 1. COMMAND CENTER OVERVIEW (AiVARE + AI EVE Inspired) */}
+          {/* 1. OVERVIEW */}
           {activeNav === "overview" && (
             <>
-              {/* Top Interactive AI Command Bar (AiVARE Style) */}
               <div className="bg-gradient-to-r from-[#0b1118] via-[#0e1722] to-[#0b1118] border border-emerald-500/30 rounded-2xl p-4 sm:p-5 shadow-xl">
                 <form
                   onSubmit={(e) => {
@@ -710,7 +718,6 @@ export default function ZyntaxCommandCenter() {
                   </button>
                 </form>
 
-                {/* Quick Command Suggestion Chips */}
                 <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-slate-800/70">
                   {quickChips.map((chip) => (
                     <button
@@ -731,283 +738,109 @@ export default function ZyntaxCommandCenter() {
                 )}
               </div>
 
-              {/* 4 Glowing KPI Telemetry Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-[#0b1118] border border-slate-800/90 hover:border-cyan-500/40 rounded-2xl p-5 transition">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Calls Handled
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-400 font-bold">
-                      VOICE
-                    </span>
+                <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
+                  <div className="text-[11px] font-bold uppercase text-slate-400 mb-2">
+                    Calls Handled
                   </div>
                   <div className="text-3xl font-extrabold text-cyan-400">
                     {displayMetrics.totalCalls}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-1">
-                    {previewSampleMode ? "Sample activity" : "Live database count"}
-                  </div>
                 </div>
-
-                <div className="bg-[#0b1118] border border-slate-800/90 hover:border-emerald-500/40 rounded-2xl p-5 transition">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      {industry === "dental" ? "Booked Chairs" : "Booked Site Visits"}
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold">
-                      CONFIRMED
-                    </span>
+                <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
+                  <div className="text-[11px] font-bold uppercase text-slate-400 mb-2">
+                    {industry === "dental" ? "Booked Chairs" : "Booked Site Visits"}
                   </div>
                   <div className="text-3xl font-extrabold text-emerald-400">
                     {displayMetrics.bookedCount}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-1">Synced to schedule</div>
                 </div>
-
-                <div className="bg-[#0b1118] border border-slate-800/90 hover:border-purple-500/40 rounded-2xl p-5 transition">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Qualified Leads
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/15 text-purple-400 font-bold">
-                      CRM
-                    </span>
+                <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
+                  <div className="text-[11px] font-bold uppercase text-slate-400 mb-2">
+                    Qualified Leads
                   </div>
                   <div className="text-3xl font-extrabold text-purple-400">
                     {displayMetrics.qualifiedLeads}
                   </div>
-                  <div className="text-[11px] text-slate-500 mt-1">
-                    {displayMetrics.pendingFollowUps} follow-ups queued
-                  </div>
                 </div>
-
-                <div className="bg-[#0b1118] border border-slate-800/90 hover:border-amber-500/40 rounded-2xl p-5 transition">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Verified Collected
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold">
-                      STRIPE
-                    </span>
+                <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-5">
+                  <div className="text-[11px] font-bold uppercase text-slate-400 mb-2">
+                    Advance Deposit Set
                   </div>
                   <div className="text-3xl font-extrabold text-amber-400">
-                    ${displayMetrics.verifiedRev.toLocaleString("en-US")}
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1">
-                    Est. pipeline: ${displayMetrics.estimatedRev.toLocaleString("en-US")}
+                    {depositEnabled ? `$${depositAmount}` : "$0"}
                   </div>
                 </div>
               </div>
 
-              {/* Center Grid: Lead Pipeline Card + AI EVE Live Voice Node + Target Tracker */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Left (4 cols): Hot / Warm / Cold Lead Pipeline */}
-                <div className="lg:col-span-4 bg-[#0b1118] border border-slate-800/90 rounded-3xl p-6 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                        Lead Qualification Pipeline
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={() => setActiveNav("leads")}
-                        className="text-[11px] text-emerald-400 font-semibold hover:underline"
-                      >
-                        Open CRM →
-                      </button>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div className="p-3.5 rounded-2xl bg-[#070b10] border border-slate-800 flex items-center justify-between">
-                        <div className="flex items-center space-x-2.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
-                          <span className="text-xs font-semibold text-white">
-                            {industry === "dental" ? "High-Value / Urgent" : "Hot Buyers"}
-                          </span>
-                        </div>
-                        <span className="text-sm font-extrabold text-emerald-400">
-                          {displayMetrics.hotLeads}
-                        </span>
-                      </div>
-
-                      <div className="p-3.5 rounded-2xl bg-[#070b10] border border-slate-800 flex items-center justify-between">
-                        <div className="flex items-center space-x-2.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]" />
-                          <span className="text-xs font-semibold text-white">
-                            {industry === "dental" ? "Pending Estimates" : "Warm Inquiries"}
-                          </span>
-                        </div>
-                        <span className="text-sm font-extrabold text-amber-400">
-                          {displayMetrics.warmLeads}
-                        </span>
-                      </div>
-
-                      <div className="p-3.5 rounded-2xl bg-[#070b10] border border-slate-800 flex items-center justify-between">
-                        <div className="flex items-center space-x-2.5">
-                          <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee]" />
-                          <span className="text-xs font-semibold text-white">
-                            {industry === "dental" ? "Recall / Routine" : "Early-Stage Cold"}
-                          </span>
-                        </div>
-                        <span className="text-sm font-extrabold text-cyan-400">
-                          {displayMetrics.coldLeads}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveNav("recovery")}
-                    className="mt-6 w-full py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 hover:bg-emerald-500/25 text-emerald-400 font-bold text-xs transition"
-                  >
-                    Launch {industry === "dental" ? "Dental" : "Realtor"} Recovery Flow
-                  </button>
-                </div>
-
-                {/* Center (4 cols): AI EVE Style Live Voice Receptionist Node */}
-                <div className="lg:col-span-4 bg-gradient-to-b from-[#0d1622] to-[#080d14] border border-emerald-500/35 rounded-3xl p-6 flex flex-col items-center justify-between text-center shadow-[0_0_40px_rgba(16,185,129,0.08)]">
-                  <div className="w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    <span className="flex items-center space-x-1.5 text-emerald-400">
+                <div className="lg:col-span-6 bg-gradient-to-b from-[#0d1622] to-[#080d14] border border-emerald-500/35 rounded-3xl p-6 flex flex-col items-center text-center">
+                  <div className="w-full flex items-center justify-between text-[10px] font-bold uppercase text-emerald-400 mb-4">
+                    <span className="flex items-center space-x-1">
                       <Activity className="w-3.5 h-3.5" />
                       <span>VOICE NODE READY</span>
                     </span>
                     <span>{agentConfig.language}</span>
                   </div>
-
-                  <div className="my-5 flex flex-col items-center">
-                    <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-400/20 to-cyan-500/20 border-2 border-emerald-400/60 flex items-center justify-center shadow-[0_0_30px_rgba(16,185,129,0.3)] mb-3">
-                      <Bot className="w-9 h-9 text-emerald-400" />
-                    </div>
-                    <div className="text-base font-extrabold text-white">
-                      {agentConfig.agent_name}
-                    </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
-                      {industry === "dental"
-                        ? "24/7 Dental Triage & Chair Booker"
-                        : "60s Speed-to-Lead & Showing Booker"}
-                    </div>
-
-                    {/* Glowing Equalizer Wave */}
-                    <div className="flex items-center justify-center space-x-1.5 h-10 mt-4">
-                      {[35, 70, 100, 60, 90, 45, 85, 100, 65, 40].map((bar, i) => (
-                        <span
-                          key={i}
-                          style={{ height: `${bar}%`, animationDelay: `${i * 110}ms` }}
-                          className="w-1.5 rounded-full bg-gradient-to-t from-emerald-500 via-cyan-400 to-purple-400 animate-pulse"
-                        />
-                      ))}
-                    </div>
-
-                    <div className="mt-3 text-2xl font-extrabold text-white tracking-tight">
-                      &lt; 800ms
-                    </div>
-                    <div className="text-[10px] uppercase tracking-widest text-emerald-400 font-semibold">
-                      Target Voice Latency
-                    </div>
+                  <div className="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/60 flex items-center justify-center mb-3">
+                    <Bot className="w-8 h-8 text-emerald-400" />
                   </div>
-
+                  <div className="text-base font-extrabold text-white">{agentConfig.agent_name}</div>
+                  <div className="flex items-center justify-center space-x-1.5 h-8 mt-3">
+                    {[35, 70, 100, 60, 90, 45, 85, 100].map((bar, i) => (
+                      <span
+                        key={i}
+                        style={{ height: `${bar}%`, animationDelay: `${i * 110}ms` }}
+                        className="w-1.5 rounded-full bg-gradient-to-t from-emerald-500 to-cyan-400 animate-pulse"
+                      />
+                    ))}
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setActiveNav("receptionist");
                       setActiveAgentTab("Test Agent");
                     }}
-                    className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition"
+                    className="mt-5 px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition"
                   >
                     Simulate Live Caller
                   </button>
                 </div>
 
-                {/* Right (4 cols): Quick Actions & Upcoming Schedule */}
-                <div className="lg:col-span-4 bg-[#0b1118] border border-slate-800/90 rounded-3xl p-6 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                        {industry === "dental" ? "Upcoming Appointments" : "Upcoming Site Visits"}
-                      </h2>
-                      <button
-                        type="button"
-                        onClick={() => setActiveNav("appointments")}
-                        className="text-[11px] text-emerald-400 font-semibold hover:underline"
-                      >
-                        + Book Slot
-                      </button>
-                    </div>
-
-                    {appointments.length === 0 && !previewSampleMode ? (
-                      <div className="p-5 rounded-2xl bg-[#070b10] border border-slate-800 text-center space-y-2">
-                        <p className="text-xs text-slate-400">
-                          No {industry === "dental" ? "patient appointments" : "property tours"}{" "}
-                          scheduled yet.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setActiveNav("appointments")}
-                          className="text-xs font-bold text-emerald-400 hover:underline"
-                        >
-                          Schedule first booking →
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5 text-xs">
-                        {(previewSampleMode
-                          ? [
-                              {
-                                id: "demo-1",
-                                patient_or_client_name:
-                                  industry === "dental" ? "Sarah Jenkins" : "Marcus Vance",
-                                appointment_type:
-                                  industry === "dental"
-                                    ? "Implant Consult ($50 Deposit)"
-                                    : "Oakridge Villa Showing",
-                                scheduled_for: new Date().toISOString(),
-                              },
-                              {
-                                id: "demo-2",
-                                patient_or_client_name:
-                                  industry === "dental" ? "David Morales" : "Elena Rostova",
-                                appointment_type:
-                                  industry === "dental"
-                                    ? "Urgent Toothache Exam"
-                                    : "Downtown Penthouse Tour",
-                                scheduled_for: new Date(Date.now() + 7200000).toISOString(),
-                              },
-                            ]
-                          : appointments.slice(0, 3)
-                        ).map((appt) => (
-                          <div
-                            key={appt.id}
-                            className="p-3 rounded-xl bg-[#070b10] border border-slate-800"
-                          >
-                            <div className="font-bold text-white">
-                              {appt.patient_or_client_name}
-                            </div>
-                            <div className="text-[11px] text-emerald-400 mt-0.5">
-                              {appt.appointment_type}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Public Landing Page:</span>
-                    <Link
-                      href={industry === "dental" ? "/" : "/real-estate"}
-                      className="text-cyan-400 font-bold hover:underline"
+                <div className="lg:col-span-6 bg-[#0b1118] border border-slate-800/90 rounded-3xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Quick Deposit Control
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav("settings")}
+                      className="text-[11px] text-emerald-400 font-semibold hover:underline"
                     >
-                      View {industry === "dental" ? "Dental" : "Realtor"} Page →
-                    </Link>
+                      Customize in Settings →
+                    </button>
                   </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Current booking advance deposit:{" "}
+                    <strong className="text-white">
+                      {depositEnabled ? `$${depositAmount} USD` : "Disabled ($0)"}
+                    </strong>
+                    <br />
+                    Applies to: <span className="text-slate-300">{depositVisitTypes}</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav("recovery")}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-bold text-xs"
+                  >
+                    Open {industry === "dental" ? "Dental" : "Realtor"} Recovery Center
+                  </button>
                 </div>
               </div>
             </>
           )}
 
-          {/* 2. AI RECEPTIONIST (8 Tabs) */}
+          {/* 2. AI RECEPTIONIST */}
           {activeNav === "receptionist" && (
             <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-6">
               <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-4">
@@ -1019,7 +852,7 @@ export default function ZyntaxCommandCenter() {
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
                       activeAgentTab === tab
                         ? "bg-emerald-500 text-black"
-                        : "bg-[#070b10] text-slate-300 border border-slate-800 hover:border-slate-700"
+                        : "bg-[#070b10] text-slate-300 border border-slate-800"
                     }`}
                   >
                     {tab}
@@ -1029,83 +862,55 @@ export default function ZyntaxCommandCenter() {
 
               {activeAgentTab === "General" && (
                 <div className="space-y-4 max-w-xl">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      AI Assistant Name
-                    </label>
-                    <input
-                      type="text"
-                      value={agentConfig.agent_name}
-                      onChange={(e) =>
-                        setAgentConfig({ ...agentConfig, agent_name: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Opening Greeting
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={agentConfig.greeting_message}
-                      onChange={(e) =>
-                        setAgentConfig({ ...agentConfig, greeting_message: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    value={agentConfig.agent_name}
+                    onChange={(e) => setAgentConfig({ ...agentConfig, agent_name: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                  />
+                  <textarea
+                    rows={3}
+                    value={agentConfig.greeting_message}
+                    onChange={(e) =>
+                      setAgentConfig({ ...agentConfig, greeting_message: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                  />
                 </div>
               )}
 
               {activeAgentTab === "Voice" && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Voice Persona
-                    </label>
-                    <select
-                      value={agentConfig.voice_provider}
-                      onChange={(e) =>
-                        setAgentConfig({ ...agentConfig, voice_provider: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
-                    >
-                      <option value="Polly.Joanna">Joanna (Warm US Female)</option>
-                      <option value="Polly.Matthew">Matthew (Calm US Male)</option>
-                      <option value="Polly.Salli">Salli (Crisp Receptionist)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Language
-                    </label>
-                    <select
-                      value={agentConfig.language}
-                      onChange={(e) => setAgentConfig({ ...agentConfig, language: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
-                    >
-                      <option value="en-US">English (US)</option>
-                      <option value="es-US">Spanish (US)</option>
-                    </select>
-                  </div>
+                  <select
+                    value={agentConfig.voice_provider}
+                    onChange={(e) =>
+                      setAgentConfig({ ...agentConfig, voice_provider: e.target.value })
+                    }
+                    className="px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                  >
+                    <option value="Polly.Joanna">Joanna (Warm US Female)</option>
+                    <option value="Polly.Matthew">Matthew (Calm US Male)</option>
+                  </select>
+                  <select
+                    value={agentConfig.language}
+                    onChange={(e) => setAgentConfig({ ...agentConfig, language: e.target.value })}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                  >
+                    <option value="en-US">English (US)</option>
+                    <option value="es-US">Spanish (US)</option>
+                  </select>
                 </div>
               )}
 
               {activeAgentTab === "Instructions" && (
-                <div className="max-w-2xl">
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">
-                    System Guardrails &amp; Conversation Instructions
-                  </label>
-                  <textarea
-                    rows={5}
-                    value={agentConfig.system_instructions}
-                    onChange={(e) =>
-                      setAgentConfig({ ...agentConfig, system_instructions: e.target.value })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
-                  />
-                </div>
+                <textarea
+                  rows={5}
+                  value={agentConfig.system_instructions}
+                  onChange={(e) =>
+                    setAgentConfig({ ...agentConfig, system_instructions: e.target.value })
+                  }
+                  className="w-full max-w-2xl px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                />
               )}
 
               {activeAgentTab === "Knowledge Base" && (
@@ -1115,11 +920,7 @@ export default function ZyntaxCommandCenter() {
                       type="text"
                       value={kbInput}
                       onChange={(e) => setKbInput(e.target.value)}
-                      placeholder={
-                        industry === "dental"
-                          ? "Add approved clinic policy (e.g., We accept Delta Dental PPO)"
-                          : "Add approved listing fact (e.g., 3BHK starts at $420,000, RERA verified)"
-                      }
+                      placeholder="Add approved policy or listing fact..."
                       className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
                     />
                     <button
@@ -1131,80 +932,57 @@ export default function ZyntaxCommandCenter() {
                       }}
                       className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs"
                     >
-                      Add Fact
+                      Add
                     </button>
                   </div>
-                  <div className="space-y-2">
-                    {kbItems.map((item, idx) => (
-                      <div
-                        key={idx}
-                        className="p-3 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-slate-300 flex justify-between"
+                  {kbItems.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-[#070b10] border border-slate-800 text-xs flex justify-between"
+                    >
+                      <span>{item.a}</span>
+                      <button
+                        type="button"
+                        onClick={() => setKbItems(kbItems.filter((_, i) => i !== idx))}
+                        className="text-rose-400 font-bold"
                       >
-                        <span>{item.a}</span>
-                        <button
-                          type="button"
-                          onClick={() => setKbItems(kbItems.filter((_, i) => i !== idx))}
-                          className="text-rose-400 font-bold"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {(activeAgentTab === "Call Flow" || activeAgentTab === "Availability") && (
-                <div className="p-4 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-slate-300 max-w-2xl space-y-2">
-                  <p className="font-bold text-white">Active Call Flow &amp; Hours</p>
-                  <p>• Collect caller name, phone number, and visit intent before scheduling.</p>
-                  <p>• Operating Hours: Mon–Fri 8:00 AM – 6:00 PM; After-hours calls route to priority booking.</p>
+                        Remove
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
 
               {activeAgentTab === "Escalation" && (
                 <div className="space-y-4 max-w-xl">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Human Handoff / Transfer Phone Number
-                    </label>
-                    <input
-                      type="tel"
-                      value={agentConfig.escalation_phone}
-                      onChange={(e) =>
-                        setAgentConfig({ ...agentConfig, escalation_phone: e.target.value })
-                      }
-                      placeholder="+1 415 555 0144"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-300 mb-1">
-                      Escalation Rules
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={agentConfig.escalation_rules}
-                      onChange={(e) =>
-                        setAgentConfig({ ...agentConfig, escalation_rules: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
-                    />
-                  </div>
+                  <input
+                    type="tel"
+                    value={agentConfig.escalation_phone}
+                    onChange={(e) =>
+                      setAgentConfig({ ...agentConfig, escalation_phone: e.target.value })
+                    }
+                    placeholder="+1 415 555 0144"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                  />
+                  <textarea
+                    rows={3}
+                    value={agentConfig.escalation_rules}
+                    onChange={(e) =>
+                      setAgentConfig({ ...agentConfig, escalation_rules: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                  />
                 </div>
               )}
 
               {activeAgentTab === "Test Agent" && (
                 <form onSubmit={handleRunAgentTest} className="space-y-4 max-w-xl">
-                  <label className="block text-xs font-semibold text-slate-300">
-                    Simulate Caller Question Against Your Saved Instructions &amp; KB
-                  </label>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={testPrompt}
                       onChange={(e) => setTestPrompt(e.target.value)}
-                      placeholder="Type a patient or buyer question..."
+                      placeholder="Ask a caller question..."
                       className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
                     />
                     <button
@@ -1228,7 +1006,7 @@ export default function ZyntaxCommandCenter() {
                 <button
                   type="button"
                   onClick={handleSaveAgentConfig}
-                  className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition"
+                  className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs"
                 >
                   Save Configuration
                 </button>
@@ -1246,7 +1024,7 @@ export default function ZyntaxCommandCenter() {
                     type="text"
                     value={callSearch}
                     onChange={(e) => setCallSearch(e.target.value)}
-                    placeholder="Search phone number or summary..."
+                    placeholder="Search phone number..."
                     className="w-full pl-10 pr-3.5 py-2 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
                   />
                 </div>
@@ -1261,51 +1039,25 @@ export default function ZyntaxCommandCenter() {
                   <option value="missed">Missed</option>
                 </select>
               </div>
-
               {calls.length === 0 ? (
-                <div className="py-12 text-center text-xs text-slate-400">
-                  No call records in your organization database yet.
-                </div>
+                <div className="py-10 text-center text-xs text-slate-400">No call records yet.</div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-800 text-slate-400">
-                        <th className="pb-3">Caller</th>
-                        <th className="pb-3">Status</th>
-                        <th className="pb-3">Duration</th>
-                        <th className="pb-3">AI Summary</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {calls
-                        .filter(
-                          (c) =>
-                            (callStatusFilter === "all" || c.status === callStatusFilter) &&
-                            (!callSearch ||
-                              c.phone?.includes(callSearch) ||
-                              c.ai_summary?.toLowerCase().includes(callSearch.toLowerCase()))
-                        )
-                        .map((call) => (
-                          <tr key={call.id}>
-                            <td className="py-3 font-mono text-white">{call.phone}</td>
-                            <td className="py-3 capitalize text-emerald-400 font-semibold">
-                              {call.status}
-                            </td>
-                            <td className="py-3 text-slate-400">{call.duration_seconds || 0}s</td>
-                            <td className="py-3 text-slate-300">
-                              {call.ai_summary || "Logged via Twilio webhook"}
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
+                <div className="space-y-2 text-xs">
+                  {calls.map((c) => (
+                    <div
+                      key={c.id}
+                      className="p-3 rounded-xl bg-[#070b10] border border-slate-800 flex justify-between"
+                    >
+                      <span className="font-mono text-white">{c.phone}</span>
+                      <span className="text-emerald-400 capitalize">{c.status}</span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           )}
 
-          {/* 4. LEAD PIPELINE CRM */}
+          {/* 4. LEADS */}
           {activeNav === "leads" && (
             <div className="space-y-6">
               <form
@@ -1315,7 +1067,7 @@ export default function ZyntaxCommandCenter() {
                 <input
                   type="text"
                   required
-                  placeholder={industry === "dental" ? "Patient Name" : "Buyer / Renter Name"}
+                  placeholder="Full Name"
                   value={newLead.full_name}
                   onChange={(e) => setNewLead({ ...newLead, full_name: e.target.value })}
                   className="px-3 py-2 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
@@ -1330,9 +1082,6 @@ export default function ZyntaxCommandCenter() {
                 />
                 <input
                   type="text"
-                  placeholder={
-                    industry === "dental" ? "Treatment (e.g., Implants)" : "Property (e.g., 3BHK Villa)"
-                  }
                   value={newLead.category}
                   onChange={(e) => setNewLead({ ...newLead, category: e.target.value })}
                   className="px-3 py-2 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
@@ -1342,9 +1091,9 @@ export default function ZyntaxCommandCenter() {
                   onChange={(e) => setNewLead({ ...newLead, score: e.target.value })}
                   className="px-3 py-2 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
                 >
-                  <option value="hot">Hot Lead</option>
-                  <option value="warm">Warm Lead</option>
-                  <option value="cold">Cold Lead</option>
+                  <option value="hot">Hot</option>
+                  <option value="warm">Warm</option>
+                  <option value="cold">Cold</option>
                 </select>
                 <button
                   type="submit"
@@ -1354,53 +1103,23 @@ export default function ZyntaxCommandCenter() {
                   <span>Add Lead</span>
                 </button>
               </form>
-
-              <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6">
-                <div className="flex justify-between items-center mb-4">
-                  <h2 className="text-sm font-bold text-white">Active Leads ({leads.length})</h2>
-                  <select
-                    value={leadScoreFilter}
-                    onChange={(e) => setLeadScoreFilter(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
-                  >
-                    <option value="all">All Scores</option>
-                    <option value="hot">Hot</option>
-                    <option value="warm">Warm</option>
-                    <option value="cold">Cold</option>
-                  </select>
-                </div>
-
-                {leads.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-8">
-                    No leads in CRM yet. Add one above or connect inbound lead forms.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5 text-xs">
-                    {leads
-                      .filter((l) => leadScoreFilter === "all" || l.score === leadScoreFilter)
-                      .map((lead) => (
-                        <div
-                          key={lead.id}
-                          className="p-3.5 rounded-xl bg-[#070b10] border border-slate-800 flex items-center justify-between"
-                        >
-                          <div>
-                            <div className="font-bold text-white">{lead.full_name}</div>
-                            <div className="text-slate-400">
-                              {lead.phone} • {lead.category}
-                            </div>
-                          </div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold uppercase text-[10px]">
-                            {lead.score}
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-                )}
+              <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-2">
+                {leads
+                  .filter((l) => leadScoreFilter === "all" || l.score === leadScoreFilter)
+                  .map((l) => (
+                    <div
+                      key={l.id}
+                      className="p-3 rounded-xl bg-[#070b10] border border-slate-800 flex justify-between text-xs"
+                    >
+                      <span className="text-white font-semibold">{l.full_name}</span>
+                      <span className="text-emerald-400 uppercase font-bold">{l.score}</span>
+                    </div>
+                  ))}
               </div>
             </div>
           )}
 
-          {/* 5. APPOINTMENTS / SITE VISITS */}
+          {/* 5. APPOINTMENTS */}
           {activeNav === "appointments" && (
             <div className="space-y-6">
               <form
@@ -1410,7 +1129,7 @@ export default function ZyntaxCommandCenter() {
                 <input
                   type="text"
                   required
-                  placeholder={industry === "dental" ? "Patient Name" : "Buyer Name"}
+                  placeholder="Name"
                   value={newAppt.patient_or_client_name}
                   onChange={(e) =>
                     setNewAppt({ ...newAppt, patient_or_client_name: e.target.value })
@@ -1428,7 +1147,7 @@ export default function ZyntaxCommandCenter() {
                 <input
                   type="text"
                   required
-                  placeholder={industry === "dental" ? "Procedure / Visit" : "Property Showing"}
+                  placeholder="Type"
                   value={newAppt.appointment_type}
                   onChange={(e) => setNewAppt({ ...newAppt, appointment_type: e.target.value })}
                   className="px-3 py-2 rounded-xl bg-[#070b10] border border-slate-800 text-xs text-white"
@@ -1444,241 +1163,176 @@ export default function ZyntaxCommandCenter() {
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs"
                 >
-                  {industry === "dental" ? "Book Chair" : "Book Showing"}
+                  Book Slot
                 </button>
               </form>
-
-              <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6">
-                <h2 className="text-sm font-bold text-white mb-4">
-                  {industry === "dental" ? "Scheduled Appointments" : "Scheduled Site Visits"}
-                </h2>
-                {appointments.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-8">
-                    No bookings scheduled yet.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5 text-xs">
-                    {appointments.map((appt) => (
-                      <div
-                        key={appt.id}
-                        className="p-3.5 rounded-xl bg-[#070b10] border border-slate-800 flex items-center justify-between"
-                      >
-                        <div>
-                          <div className="font-bold text-white">{appt.patient_or_client_name}</div>
-                          <div className="text-slate-400">
-                            {appt.appointment_type} •{" "}
-                            {new Date(appt.scheduled_for).toLocaleString()}
-                          </div>
-                        </div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 font-semibold capitalize">
-                          {appt.status}
-                        </span>
-                      </div>
-                    ))}
+              <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-2 text-xs">
+                {appointments.map((a) => (
+                  <div
+                    key={a.id}
+                    className="p-3 rounded-xl bg-[#070b10] border border-slate-800 flex justify-between"
+                  >
+                    <span className="text-white font-semibold">{a.patient_or_client_name}</span>
+                    <span className="text-cyan-400">{a.appointment_type}</span>
                   </div>
-                )}
+                ))}
               </div>
             </div>
           )}
 
           {/* 6. FOLLOW-UPS */}
           {activeNav === "followups" && (
-            <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-4">
-              <div>
-                <h2 className="text-sm font-bold text-white">Automated Follow-Up Engine</h2>
-                <p className="text-xs text-slate-400">
-                  Stops sequences automatically upon reply or STOP opt-out.
-                </p>
-              </div>
+            <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-2 text-xs">
               {followUps.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-8">
-                  No follow-up jobs queued yet. Launch a sequence from Recovery Center.
-                </p>
+                <p className="text-slate-400 text-center py-8">No follow-ups queued yet.</p>
               ) : (
-                <div className="space-y-2.5 text-xs">
-                  {followUps.map((f) => (
-                    <div
-                      key={f.id}
-                      className="p-3.5 rounded-xl bg-[#070b10] border border-slate-800 flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="font-bold text-white capitalize">
-                          {f.workflow_type.replace("_", " ")} ({f.channel.toUpperCase()})
-                        </div>
-                        <div className="text-slate-400">{f.message_body}</div>
-                      </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-bold uppercase text-[10px]">
-                        {f.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                followUps.map((f) => (
+                  <div
+                    key={f.id}
+                    className="p-3 rounded-xl bg-[#070b10] border border-slate-800 flex justify-between"
+                  >
+                    <span>{f.message_body}</span>
+                    <span className="text-amber-400 uppercase font-bold">{f.status}</span>
+                  </div>
+                ))
               )}
             </div>
           )}
 
-          {/* 7. RECOVERY CENTER (Dental & Realtor Workflows) */}
+          {/* 7. RECOVERY CENTER */}
           {activeNav === "recovery" && (
-            <div className="space-y-6">
-              {industry === "dental" ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {[
-                    {
-                      id: "unaccepted_treatment",
-                      title: "Unaccepted Treatment Plan Recovery",
-                      desc: "Reconnect with patients who received crown, implant, or Invisalign estimates without booking.",
-                    },
-                    {
-                      id: "inactive_recall",
-                      title: "Automated 6-Month Hygiene Recall",
-                      desc: "Send scheduled reminders to overdue hygiene patients.",
-                    },
-                    {
-                      id: "missed_call",
-                      title: "Missed & After-Hours Call Recovery",
-                      desc: "Instant callback and SMS slot link for unanswered clinic calls.",
-                    },
-                    {
-                      id: "no_show",
-                      title: "No-Show Chair Recovery",
-                      desc: "Automated rescheduling outreach for missed appointments.",
-                    },
-                  ].map((wf) => (
-                    <div
-                      key={wf.id}
-                      className="bg-[#0b1118] border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-4"
-                    >
-                      <div>
-                        <h3 className="text-sm font-bold text-white mb-1">{wf.title}</h3>
-                        <p className="text-xs text-slate-400">{wf.desc}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleTriggerRecovery(wf.id)}
-                        className="self-start px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-bold text-xs hover:bg-emerald-500/25 transition"
-                      >
-                        Launch Dental Workflow
-                      </button>
-                    </div>
-                  ))}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {(industry === "dental"
+                ? [
+                    { id: "unaccepted_treatment", title: "Unaccepted Treatment Plan Recovery" },
+                    { id: "inactive_recall", title: "Automated 6-Month Hygiene Recall" },
+                    { id: "missed_call", title: "Missed & After-Hours Call Recovery" },
+                    { id: "no_show", title: "No-Show Chair Recovery" },
+                  ]
+                : [
+                    { id: "property_followup", title: "60-Second Zillow / Portal Speed-to-Lead" },
+                    { id: "missed_call", title: "Unscheduled Site Visit Follow-Up" },
+                  ]
+              ).map((wf) => (
+                <div
+                  key={wf.id}
+                  className="bg-[#0b1118] border border-slate-800 rounded-2xl p-6 flex items-center justify-between"
+                >
+                  <span className="text-sm font-bold text-white">{wf.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerRecovery(wf.id)}
+                    className="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-bold text-xs"
+                  >
+                    Launch
+                  </button>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {[
-                    {
-                      id: "property_followup",
-                      title: "60-Second Zillow / Portal Speed-to-Lead",
-                      desc: "Instant callback and SMS property brochure for new buyer and renter inquiries.",
-                    },
-                    {
-                      id: "missed_call",
-                      title: "Unscheduled Site Visit Follow-Up",
-                      desc: "Re-engage Warm/Hot buyers who viewed listing pricing without booking a property tour.",
-                    },
-                  ].map((wf) => (
-                    <div
-                      key={wf.id}
-                      className="bg-[#0b1118] border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-4"
-                    >
-                      <div>
-                        <h3 className="text-sm font-bold text-white mb-1">{wf.title}</h3>
-                        <p className="text-xs text-slate-400">{wf.desc}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleTriggerRecovery(wf.id)}
-                        className="self-start px-4 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/35 text-cyan-400 font-bold text-xs hover:bg-cyan-500/25 transition"
-                      >
-                        Launch Realtor Workflow
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              ))}
             </div>
           )}
 
           {/* 8. ANALYTICS */}
           {activeNav === "analytics" && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6">
-                <div className="text-xs font-bold uppercase text-cyan-400 mb-1">
-                  Estimated Pipeline Value
-                </div>
-                <div className="text-3xl font-extrabold text-white mb-2">
+              <div className="bg-[#0b1118] border border-slate-800 rounded-2xl p-6">
+                <div className="text-xs text-cyan-400 font-bold uppercase mb-1">Estimated Pipeline</div>
+                <div className="text-3xl font-extrabold text-white">
                   ${displayMetrics.estimatedRev.toLocaleString("en-US")}
                 </div>
-                <p className="text-xs text-slate-400">
-                  Projected value across scheduled bookings in your workspace.
-                </p>
               </div>
-
               <div className="bg-[#0b1118] border border-emerald-500/30 rounded-2xl p-6">
-                <div className="text-xs font-bold uppercase text-emerald-400 mb-1">
-                  Verified Collected Payments
+                <div className="text-xs text-emerald-400 font-bold uppercase mb-1">
+                  Verified Collected
                 </div>
-                <div className="text-3xl font-extrabold text-emerald-400 mb-2">
+                <div className="text-3xl font-extrabold text-emerald-400">
                   ${displayMetrics.verifiedRev.toLocaleString("en-US")}
                 </div>
-                <p className="text-xs text-slate-400">
-                  Confirmed Stripe deposits and paid bookings recorded in Supabase.
-                </p>
               </div>
             </div>
           )}
 
           {/* 9. INTEGRATIONS */}
           {activeNav === "integrations" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {integrationStatuses.map((item) => (
-                <div
-                  key={item.id}
-                  className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        {item.category}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                          item.connected
-                            ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                            : "bg-amber-500/15 text-amber-300 border border-amber-500/30"
-                        }`}
-                      >
-                        {item.statusLabel}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-bold text-white mb-1">{item.name}</h3>
-                    <p className="text-xs text-slate-400">
-                      {item.connected
-                        ? "Environment credentials verified on server."
-                        : "Add required environment keys in Vercel to activate."}
-                    </p>
+                <div key={item.id} className="bg-[#0b1118] border border-slate-800 rounded-2xl p-5">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-xs font-bold text-white">{item.name}</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold">
+                      {item.statusLabel}
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          {/* 10. SETTINGS */}
+          {/* 10. SETTINGS (Includes Merged Custom Advance Deposit Control) */}
           {activeNav === "settings" && (
-            <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-6 max-w-2xl">
-              <div>
-                <h2 className="text-sm font-bold text-white mb-1">Organization &amp; Security</h2>
+            <div className="space-y-6 max-w-2xl">
+              <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-4">
+                <h2 className="text-sm font-bold text-white">
+                  Customizable Advance Booking Deposit
+                </h2>
                 <p className="text-xs text-slate-400">
-                  Tenant ID: <code className="text-emerald-400">{orgId}</code>
+                  Set your own advance deposit amount (or $0 to disable) for high-value bookings.
                 </p>
+
+                <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={depositEnabled}
+                    onChange={(e) => setDepositEnabled(e.target.checked)}
+                    className="accent-emerald-500"
+                  />
+                  <span>Enable Optional Advance Deposit Link via SMS</span>
+                </label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Advance Amount (USD)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5}
+                      value={depositAmount}
+                      onChange={(e) => setDepositAmount(e.target.value)}
+                      placeholder="50"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1">
+                      Apply To Visit Types
+                    </label>
+                    <input
+                      type="text"
+                      value={depositVisitTypes}
+                      onChange={(e) => setDepositVisitTypes(e.target.value)}
+                      placeholder="Implants, Cosmetic, Site Visits"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSaveDepositSettings}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs transition"
+                >
+                  Save Deposit Settings
+                </button>
               </div>
 
-              <div className="p-4 rounded-xl bg-[#070b10] border border-slate-800 space-y-2 text-xs">
+              <div className="bg-[#0b1118] border border-slate-800/90 rounded-2xl p-6 space-y-2 text-xs">
                 <div className="flex items-center space-x-2 text-emerald-400 font-bold">
                   <Shield className="w-4 h-4" />
-                  <span>Row Level Security &amp; Multi-Tenant Isolation Active</span>
+                  <span>Multi-Tenant RLS Active</span>
                 </div>
                 <p className="text-slate-400">
-                  Role: <strong className="text-white">Owner</strong> ({userEmail})
+                  Tenant ID: <code className="text-emerald-400">{orgId}</code>
                 </p>
               </div>
             </div>
