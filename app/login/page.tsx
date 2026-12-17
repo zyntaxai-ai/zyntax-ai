@@ -4,12 +4,15 @@ import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
+import { Lock, Mail, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const supabase =
   supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
 
 function AuthFormContent() {
   const router = useRouter();
@@ -17,11 +20,13 @@ function AuthFormContent() {
 
   const [isSignUp, setIsSignUp] = useState(false);
   const [clinicName, setClinicName] = useState("");
+  const [industry, setIndustry] = useState<"dental" | "real_estate">("dental");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [verificationSentTo, setVerificationSentTo] = useState<string | null>(null);
 
   const nextPath = searchParams.get("next") || "/dashboard";
 
@@ -38,7 +43,8 @@ function AuthFormContent() {
     }
 
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
+      const user = data.session?.user;
+      if (user && user.email_confirmed_at) {
         router.replace(nextPath);
       } else {
         setCheckingSession(false);
@@ -46,7 +52,7 @@ function AuthFormContent() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
+      if (session?.user?.email_confirmed_at) {
         router.replace(nextPath);
       }
     });
@@ -55,6 +61,43 @@ function AuthFormContent() {
       listener.subscription.unsubscribe();
     };
   }, [router, nextPath]);
+
+  const getLockoutStatus = (targetEmail: string) => {
+    if (typeof window === "undefined") return { locked: false, minsLeft: 0 };
+    const raw = localStorage.getItem(`auth_lock_${targetEmail}`);
+    if (!raw) return { locked: false, minsLeft: 0 };
+    const parsed = JSON.parse(raw);
+    if (parsed.lockUntil && Date.now() < parsed.lockUntil) {
+      return {
+        locked: true,
+        minsLeft: Math.ceil((parsed.lockUntil - Date.now()) / 60000),
+      };
+    }
+    return { locked: false, minsLeft: 0 };
+  };
+
+  const recordFailedAttempt = (targetEmail: string) => {
+    if (typeof window === "undefined") return;
+    const key = `auth_lock_${targetEmail}`;
+    const raw = localStorage.getItem(key);
+    const current = raw ? JSON.parse(raw) : { count: 0, lockUntil: 0 };
+    const nextCount = (current.count || 0) + 1;
+
+    if (nextCount >= MAX_ATTEMPTS) {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ count: 0, lockUntil: Date.now() + LOCKOUT_MS })
+      );
+    } else {
+      localStorage.setItem(key, JSON.stringify({ count: nextCount, lockUntil: 0 }));
+    }
+  };
+
+  const clearAttempts = (targetEmail: string) => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(`auth_lock_${targetEmail}`);
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     if (!supabase) {
@@ -82,55 +125,79 @@ function AuthFormContent() {
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+    const lock = getLockoutStatus(cleanEmail);
+    if (lock.locked) {
+      setErrorMsg(
+        `Too many failed attempts. Account login temporarily locked for ${lock.minsLeft} minute(s).`
+      );
+      return;
+    }
+
     setLoading(true);
     setErrorMsg(null);
+    setVerificationSentTo(null);
 
     try {
       if (isSignUp) {
+        if (password.length < 8) {
+          setErrorMsg("Password must be at least 8 characters long.");
+          setLoading(false);
+          return;
+        }
+
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           options: {
-            data: { clinic_name: clinicName.trim() },
+            data: { clinic_name: clinicName.trim(), industry },
+            emailRedirectTo: `${window.location.origin}${nextPath}`,
           },
         });
 
         if (error) {
           setErrorMsg(error.message);
-        } else if (data.session) {
-          router.replace(nextPath);
-          return;
+        } else if (data.user && data.user.identities && data.user.identities.length === 0) {
+          setErrorMsg("This email is already registered. Please sign in instead.");
         } else {
-          // Fallback immediate sign-in if session wasn't returned
-          const { data: signInData, error: signInError } =
-            await supabase.auth.signInWithPassword({
-              email: email.trim(),
-              password,
-            });
-          if (signInError) {
-            setErrorMsg(
-              "Please disable 'Confirm email' in Supabase Auth settings so accounts activate instantly."
-            );
-          } else if (signInData.session) {
-            router.replace(nextPath);
-            return;
-          }
+          if (data.session) await supabase.auth.signOut();
+          setVerificationSentTo(cleanEmail);
+          setIsSignUp(false);
+          setPassword("");
         }
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
 
         if (error) {
-          setErrorMsg(error.message);
+          recordFailedAttempt(cleanEmail);
+          const msg = error.message.toLowerCase();
+          if (msg.includes("email not confirmed")) {
+            setErrorMsg(
+              "Please confirm your email address from your inbox before signing in."
+            );
+          } else if (msg.includes("invalid login credentials")) {
+            setErrorMsg(
+              "Invalid email or password. After 5 failed attempts, login locks for 15 minutes."
+            );
+          } else if (msg.includes("rate limit")) {
+            setErrorMsg("Too many requests. Please wait a few minutes and try again.");
+          } else {
+            setErrorMsg(error.message);
+          }
+        } else if (data.session && !data.user?.email_confirmed_at) {
+          await supabase.auth.signOut();
+          setErrorMsg("Please verify your email address before entering the console.");
         } else if (data.session) {
+          clearAttempts(cleanEmail);
           router.replace(nextPath);
           return;
         }
       }
     } catch {
-      setErrorMsg("Unable to complete authentication. Please try again.");
+      setErrorMsg("Network error during authentication. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -145,15 +212,10 @@ function AuthFormContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#05080c] text-slate-100 flex flex-col justify-between px-4 py-8 relative overflow-hidden">
-      <div className="pointer-events-none fixed inset-0">
-        <div className="absolute top-1/4 left-1/3 w-96 h-96 bg-emerald-500/10 rounded-full blur-[140px]" />
-      </div>
-
-      {/* Top Bar */}
-      <div className="max-w-5xl w-full mx-auto flex items-center justify-between relative z-10">
+    <div className="min-h-screen bg-[#05080c] text-slate-100 flex flex-col justify-between px-4 py-8">
+      <div className="max-w-5xl w-full mx-auto flex items-center justify-between">
         <Link href="/" className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center shadow-md shadow-emerald-500/20">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -166,25 +228,21 @@ function AuthFormContent() {
               <path d="M5 7h14L5 17h14" />
             </svg>
           </div>
-          <span className="text-lg font-extrabold tracking-tight text-white">Zyntax AI</span>
+          <span className="text-lg font-extrabold text-white">Zyntax AI</span>
         </Link>
-
-        <Link href="/" className="text-xs font-semibold text-slate-400 hover:text-white transition">
+        <Link href="/" className="text-xs font-semibold text-slate-400 hover:text-white">
           ← Back to Home
         </Link>
       </div>
 
-      {/* Centered Auth Card */}
-      <div className="max-w-md w-full mx-auto my-auto relative z-10">
-        <div className="bg-[#0b1118]/95 backdrop-blur-xl border border-slate-800/90 rounded-3xl p-7 sm:p-9 shadow-[0_24px_70px_rgba(0,0,0,0.8)]">
+      <div className="max-w-md w-full mx-auto my-auto">
+        <div className="bg-[#0b1118] border border-slate-800 rounded-3xl p-7 sm:p-9 shadow-2xl">
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-white">
-              {isSignUp ? "Create your clinic account" : "Sign in to Zyntax AI"}
+              {isSignUp ? "Create Clinic / Realtor Account" : "Sign in to Zyntax AI"}
             </h1>
             <p className="text-xs text-slate-400 mt-1.5">
-              {isSignUp
-                ? "Instant access to your Closer Console—no email verification delay."
-                : "Access your call logs, chair bookings, and billing settings."}
+              Access is restricted to verified Doctors and Realtors approved by Admin.
             </p>
           </div>
 
@@ -192,26 +250,8 @@ function AuthFormContent() {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={loading}
-            className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm transition flex items-center justify-center space-x-2.5 shadow-sm disabled:opacity-60"
+            className="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm transition flex items-center justify-center space-x-2.5"
           >
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.01v3.14C3.05 21.2 7.24 24 12 24Z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.03 14.04c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.18H1.01C.37 7.45 0 8.88 0 10.38s.37 2.93 1.01 4.2l4.02-3.14Z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.01 6.82l4.02 3.14c.98-2.94 3.73-5.21 6.97-5.21Z"
-              />
-            </svg>
             <span>Continue with Google</span>
           </button>
 
@@ -225,19 +265,51 @@ function AuthFormContent() {
 
           <form onSubmit={handleEmailAuth} className="space-y-4">
             {isSignUp && (
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Clinic / Practice Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={clinicName}
-                  onChange={(e) => setClinicName(e.target.value)}
-                  placeholder="Oakridge Dental Studio"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Business Type
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIndustry("dental")}
+                      className={`py-2 rounded-xl text-xs font-bold border transition ${
+                        industry === "dental"
+                          ? "bg-emerald-500 text-black border-emerald-500"
+                          : "bg-[#070b10] text-slate-300 border-slate-800"
+                      }`}
+                    >
+                      Dental Practice
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIndustry("real_estate")}
+                      className={`py-2 rounded-xl text-xs font-bold border transition ${
+                        industry === "real_estate"
+                          ? "bg-cyan-400 text-black border-cyan-400"
+                          : "bg-[#070b10] text-slate-300 border-slate-800"
+                      }`}
+                    >
+                      Real Estate / Realtor
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Clinic / Agency Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={clinicName}
+                    onChange={(e) => setClinicName(e.target.value)}
+                    placeholder="Oakridge Dental / Skyline Realty"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </>
             )}
 
             <div>
@@ -251,7 +323,7 @@ function AuthFormContent() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="doctor@clinic.com"
+                  placeholder="name@company.com"
                   className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#070b10] border border-slate-800 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -273,6 +345,16 @@ function AuthFormContent() {
               </div>
             </div>
 
+            {verificationSentTo && (
+              <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs flex items-start space-x-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Confirmation link sent to <strong>{verificationSentTo}</strong>. Verify your
+                  email, then wait for Admin approval.
+                </span>
+              </div>
+            )}
+
             {errorMsg && (
               <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-medium">
                 {errorMsg}
@@ -282,56 +364,44 @@ function AuthFormContent() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-black font-bold text-sm transition flex items-center justify-center space-x-2 shadow-lg shadow-emerald-500/15"
+              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-sm transition flex items-center justify-center space-x-2"
             >
-              <span>
-                {loading
-                  ? "Please wait..."
-                  : isSignUp
-                  ? "Create Account & Enter Console"
-                  : "Sign In to Console"}
-              </span>
+              <span>{loading ? "Please wait..." : isSignUp ? "Create Account" : "Sign In"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
           <div className="mt-6 pt-5 border-t border-slate-800/80 text-center text-xs text-slate-400">
             {isSignUp ? (
-              <>
-                Already have an account?{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSignUp(false);
-                    setErrorMsg(null);
-                  }}
-                  className="text-emerald-400 font-bold hover:underline"
-                >
-                  Sign in
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignUp(false);
+                  setErrorMsg(null);
+                }}
+                className="text-emerald-400 font-bold hover:underline"
+              >
+                Already have an account? Sign in
+              </button>
             ) : (
-              <>
-                New clinic to Zyntax AI?{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSignUp(true);
-                    setErrorMsg(null);
-                  }}
-                  className="text-emerald-400 font-bold hover:underline"
-                >
-                  Create an account
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignUp(true);
+                  setErrorMsg(null);
+                }}
+                className="text-emerald-400 font-bold hover:underline"
+              >
+                New Doctor or Realtor? Create an account
+              </button>
             )}
           </div>
         </div>
       </div>
 
-      <div className="text-center text-[11px] text-slate-500 flex items-center justify-center space-x-1.5 relative z-10">
+      <div className="text-center text-[11px] text-slate-500 flex items-center justify-center space-x-1.5">
         <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-        <span>256-bit encrypted session • Instant workspace activation</span>
+        <span>Brute-force protected • Admin-approved access for Doctors &amp; Realtors</span>
       </div>
     </div>
   );
