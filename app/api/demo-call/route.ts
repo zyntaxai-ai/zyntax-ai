@@ -29,13 +29,43 @@ function checkRateLimit(key: string, maxRequests: number, windowMs: number): boo
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { phone, scenario, style } = body;
+    const { phone, scenario, style, turnstileToken } = body;
 
+    // 1. Optional Cloudflare Turnstile Bot Check (Activates automatically when TURNSTILE_SECRET_KEY is set in Vercel)
+    const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
+    if (turnstileSecret) {
+      if (!turnstileToken) {
+        return NextResponse.json(
+          { error: "Security verification required. Please complete the check." },
+          { status: 400 }
+        );
+      }
+
+      const verifyRes = await fetch(
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            secret: turnstileSecret,
+            response: turnstileToken,
+          }),
+        }
+      );
+      const verifyData = await verifyRes.json();
+      if (!verifyData.success) {
+        return NextResponse.json(
+          { error: "Bot verification failed. Please refresh and try again." },
+          { status: 403 }
+        );
+      }
+    }
+
+    // 2. Strict E.164 Phone Validation
     if (!phone || typeof phone !== "string") {
       return NextResponse.json({ error: "Phone number is required." }, { status: 400 });
     }
 
-    // Normalize and enforce strict E.164 format (+[country][number])
     const cleanPhone = phone.trim().startsWith("+")
       ? phone.trim().replace(/[\s()-]/g, "")
       : `+1${phone.trim().replace(/\D/g, "")}`;
@@ -47,7 +77,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Enforce IP & phone rate limits to protect Twilio credits
+    // 3. IP & Phone Rate Limiting (Protects Twilio Credits / Toll Fraud)
     const clientIp =
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown-ip";
 
@@ -56,11 +86,15 @@ export async function POST(req: NextRequest) {
 
     if (ipBlocked || phoneBlocked) {
       return NextResponse.json(
-        { error: "Demo call limit reached. Please try again later or request a pilot walkthrough." },
+        {
+          error:
+            "Demo call limit reached. Please try again later or request a pilot walkthrough.",
+        },
         { status: 429 }
       );
     }
 
+    // 4. Twilio Server Credentials Check
     const accountSid = process.env.TWILIO_ACCOUNT_SID;
     const authToken = process.env.TWILIO_AUTH_TOKEN;
     const fromNumber = process.env.TWILIO_PHONE_NUMBER;
