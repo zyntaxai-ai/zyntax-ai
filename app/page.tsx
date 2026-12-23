@@ -549,23 +549,23 @@ export default function ZyntaxAILanding() {
                     <span>Open Console</span>
                   </Link>
                 </>
-              ) : (
-                <>
-                  <Link
+           ) : (
+               <>
+                <Link
                     href="/login"
                     className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition"
                   >
-                    Sign In
+                    Login
                   </Link>
-                  <button
-                    type="button"
-                    onClick={handleStartFreePilot}
+                  <Link
+                    href="/login?mode=signup"
                     className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm transition shadow-lg shadow-emerald-500/20"
                   >
-                    Start Free Pilot
-                  </button>
+                    Sign Up
+                  </Link>
                 </>
               ))}
+
           </div>
         </div>
       </header>
