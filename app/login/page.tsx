@@ -38,6 +38,7 @@ function AuthFormContent() {
     else if (m === "forgot") setMode("forgot");
   }, [searchParams]);
 
+  // Fixed Session Check (No email_confirmed_at force-logout loop)
   useEffect(() => {
     if (!supabase) {
       setCheckingSession(false);
@@ -45,8 +46,7 @@ function AuthFormContent() {
     }
 
     supabase.auth.getSession().then(({ data }) => {
-      const user = data.session?.user;
-      if (user && user.email_confirmed_at) {
+      if (data.session?.user) {
         router.replace(nextPath);
       } else {
         setCheckingSession(false);
@@ -54,7 +54,7 @@ function AuthFormContent() {
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user?.email_confirmed_at) {
+      if (session?.user) {
         router.replace(nextPath);
       }
     });
@@ -68,12 +68,16 @@ function AuthFormContent() {
     if (typeof window === "undefined") return { locked: false, minsLeft: 0 };
     const raw = localStorage.getItem(`auth_lock_${targetEmail}`);
     if (!raw) return { locked: false, minsLeft: 0 };
-    const parsed = JSON.parse(raw);
-    if (parsed.lockUntil && Date.now() < parsed.lockUntil) {
-      return {
-        locked: true,
-        minsLeft: Math.ceil((parsed.lockUntil - Date.now()) / 60000),
-      };
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed.lockUntil && Date.now() < parsed.lockUntil) {
+        return {
+          locked: true,
+          minsLeft: Math.ceil((parsed.lockUntil - Date.now()) / 60000),
+        };
+      }
+    } catch {
+      return { locked: false, minsLeft: 0 };
     }
     return { locked: false, minsLeft: 0 };
   };
@@ -82,7 +86,12 @@ function AuthFormContent() {
     if (typeof window === "undefined") return;
     const key = `auth_lock_${targetEmail}`;
     const raw = localStorage.getItem(key);
-    const current = raw ? JSON.parse(raw) : { count: 0, lockUntil: 0 };
+    let current = { count: 0, lockUntil: 0 };
+    try {
+      if (raw) current = JSON.parse(raw);
+    } catch {
+      current = { count: 0, lockUntil: 0 };
+    }
     const nextCount = (current.count || 0) + 1;
 
     if (nextCount >= MAX_ATTEMPTS) {
@@ -144,13 +153,7 @@ function AuthFormContent() {
       setLoading(false);
 
       if (error) {
-        if (error.message.toLowerCase().includes("sending")) {
-          setErrorMsg(
-            "Unable to send reset email right now. Please verify Resend SMTP settings in Supabase Auth."
-          );
-        } else {
-          setErrorMsg(error.message);
-        }
+        setErrorMsg(error.message);
       } else {
         setSuccessMsg(
           `Password reset link sent to ${cleanEmail}. Check your inbox (and spam folder).`
@@ -163,9 +166,7 @@ function AuthFormContent() {
     if (mode === "signin") {
       const lock = getLockoutStatus(cleanEmail);
       if (lock.locked) {
-        setErrorMsg(
-          `Too many failed attempts. Try again in ${lock.minsLeft} minute(s).`
-        );
+        setErrorMsg(`Too many failed attempts. Try again in ${lock.minsLeft} minute(s).`);
         return;
       }
     }
@@ -190,17 +191,16 @@ function AuthFormContent() {
         });
 
         if (error) {
-          if (error.message.toLowerCase().includes("sending confirmation email")) {
-            setErrorMsg(
-              "Error sending confirmation email. Check your Resend SMTP password & sender email in Supabase Authentication -> SMTP Settings."
-            );
-          } else {
-            setErrorMsg(error.message);
-          }
+          setErrorMsg(error.message);
         } else if (data.user && data.user.identities && data.user.identities.length === 0) {
           setErrorMsg("This email is already registered. Please sign in instead.");
+        } else if (data.session) {
+          // Email confirmation is OFF -> go straight to onboarding / dashboard
+          clearAttempts(cleanEmail);
+          router.replace("/onboarding");
+          return;
         } else {
-          if (data.session) await supabase.auth.signOut();
+          // Email confirmation is ON -> notify user to check inbox
           setSuccessMsg(
             `Confirmation link sent to ${cleanEmail}. Verify your email to unlock access.`
           );
@@ -223,9 +223,6 @@ function AuthFormContent() {
           } else {
             setErrorMsg(error.message);
           }
-        } else if (data.session && !data.user?.email_confirmed_at) {
-          await supabase.auth.signOut();
-          setErrorMsg("Please verify your email address before entering the console.");
         } else if (data.session) {
           clearAttempts(cleanEmail);
           router.replace(nextPath);
@@ -288,7 +285,6 @@ function AuthFormContent() {
             </p>
           </div>
 
-          {/* 4 Social OAuth Providers (Shown on Sign In & Sign Up) */}
           {mode !== "forgot" && (
             <>
               <div className="grid grid-cols-2 gap-2.5">
