@@ -66,6 +66,7 @@ export default function OnboardingPage() {
           ? "Implants, Cosmetic Consults"
           : "Private Villa Tours, VIP Showings";
 
+      // Secure RPC call: creates organization + membership + AI agent config in one step
       const { error: rpcErr } = await supabase.rpc("create_workspace", {
         p_name: finalName,
         p_industry: selectedIndustry,
@@ -74,34 +75,6 @@ export default function OnboardingPage() {
 
       if (rpcErr) throw new Error(rpcErr.message);
 
-      router.replace("/dashboard");
-    } catch (err: any) {
-      setErrorMsg(err?.message || "Could not complete workspace setup.");
-      setSaving(false);
-    }
-  };
-
-
-      if (orgErr || !createdOrg) {
-        throw new Error(orgErr?.message || "Failed to create workspace.");
-      }
-
-      // 2. Link user as owner
-      const { error: memErr } = await supabase.from("organization_members").insert({
-        organization_id: createdOrg.id,
-        user_id: user.id,
-        role: "owner",
-      });
-      if (memErr) throw new Error(memErr.message);
-
-      // 3. Create default AI Agent config
-      await supabase.from("ai_agent_configs").insert({
-        organization_id: createdOrg.id,
-        agent_name:
-          selectedIndustry === "dental" ? `${finalName} Receptionist` : `${finalName} Sales AI`,
-      });
-
-      // 4. Redirect to locked single-vertical dashboard
       router.replace("/dashboard");
     } catch (err: any) {
       setErrorMsg(err?.message || "Could not complete workspace setup.");
