@@ -61,22 +61,26 @@ export default function OnboardingPage() {
         user.email?.split("@")[0] +
           (selectedIndustry === "dental" ? " Dental Practice" : " Realty");
 
-      // 1. Create locked organization in Supabase
-      const { data: createdOrg, error: orgErr } = await supabase
-        .from("organizations")
-        .insert({
-          name: finalName,
-          industry: selectedIndustry,
-          is_approved: false,
-          deposit_enabled: true,
-          deposit_amount_usd: 50,
-          deposit_visit_types:
-            selectedIndustry === "dental"
-              ? "Implants, Cosmetic Consults"
-              : "Private Villa Tours, VIP Showings",
-        })
-        .select()
-        .single();
+      const visitTypes =
+        selectedIndustry === "dental"
+          ? "Implants, Cosmetic Consults"
+          : "Private Villa Tours, VIP Showings";
+
+      const { error: rpcErr } = await supabase.rpc("create_workspace", {
+        p_name: finalName,
+        p_industry: selectedIndustry,
+        p_deposit_visit_types: visitTypes,
+      });
+
+      if (rpcErr) throw new Error(rpcErr.message);
+
+      router.replace("/dashboard");
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not complete workspace setup.");
+      setSaving(false);
+    }
+  };
+
 
       if (orgErr || !createdOrg) {
         throw new Error(orgErr?.message || "Failed to create workspace.");
